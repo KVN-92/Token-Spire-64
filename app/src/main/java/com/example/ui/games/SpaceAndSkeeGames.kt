@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -422,21 +423,24 @@ fun SpaceInvaderGame(
     }
 }
 
-private data class SkeePocket(val x: Float, val y: Float, val radius: Float, val points: Int, val color: GlColor)
-
 private class SkeeRenderSnapshot {
-    @Volatile var ballX: Float = 0.5f
-    @Volatile var ballY: Float = 0.88f
+    @Volatile var ballX: Float = 0f
+    @Volatile var ballY: Float = 0f
+    @Volatile var ballZ: Float = 0.08f
+    @Volatile var ballRotX: Float = 0f
+    @Volatile var ballRotZ: Float = 0f
     @Volatile var ballActive: Boolean = false
-    @Volatile var gateX: Float = 0.5f
+    @Volatile var ballStopped: Boolean = false
+    @Volatile var gateX: Float = 0f
     @Volatile var passedGate: Boolean = false
-    @Volatile var midTicketX: Float = 0.35f
+    @Volatile var midTicketX: Float = -0.14f
     @Volatile var midTicketActive: Boolean = true
-    @Volatile var pockets: List<SkeePocket> = emptyList()
+    @Volatile var pockets: List<com.example.physics.SkeePocketSpec> = com.example.physics.SkeeBallPhysics.defaultPockets
+    @Volatile var targetScale: Float = 1f
 }
 
 /**
- * 4. CHATTER-MOUTH SKEE ROLL (Real-Time OpenGL ES 2.0 3D Boardwalk Ramp Edition!)
+ * 4. CHATTER-MOUTH SKEE ROLL (120Hz 3D Rigid-Body Physics + Curved Ramp Arc + Rim Bounces + Full Stop!)
  */
 @Composable
 fun SkeeBallGame(
@@ -460,119 +464,239 @@ fun SkeeBallGame(
     var goldenTickets by remember { mutableIntStateOf(0) }
     var ballsLeft by remember { mutableIntStateOf(tuning.skeeBallCount + modifiers.extraBallsOrShots) }
 
-    var ballActive by remember { mutableIntStateOf(0) }
-    var ballX by remember { mutableFloatStateOf(0.5f) }
-    var ballY by remember { mutableFloatStateOf(0.88f) }
-    var ballVx by remember { mutableFloatStateOf(0f) }
-    var ballVy by remember { mutableFloatStateOf(0f) }
-    var ballSpin by remember { mutableFloatStateOf(0f) }
+    var ballState by remember { mutableIntStateOf(0) } // 0=ready, 1=rolling/airborne, 2=stopped pause
+    var statusBanner by remember { mutableStateOf("FLICK UP! Soft push rolls & stops; brisk flick jumps ramp!") }
+    var aimX by remember { mutableFloatStateOf(0f) } // normalized alley x in [-0.34..+0.34]
+    var isDragging by remember { mutableIntStateOf(0) }
+    var dragPreviewDx by remember { mutableFloatStateOf(0f) }
+    var dragPreviewDy by remember { mutableFloatStateOf(0f) }
+
     var passedDoubleGate by remember { mutableIntStateOf(0) }
-    var gateX by remember { mutableFloatStateOf(0.5f) }
-    var midTicketX by remember { mutableFloatStateOf(0.35f) }
+    var gateX by remember { mutableFloatStateOf(0f) }
+    var midTicketX by remember { mutableFloatStateOf(-0.14f) }
     var midTicketActive by remember { mutableIntStateOf(1) }
 
-    val rScale = (tuning.skeeRingRadiusScale * modifiers.paddleAndReachScale).coerceIn(0.65f, 1.85f)
-    val pockets = remember(rScale) {
-        listOf(
-            SkeePocket(0.50f, 0.14f, 0.056f * rScale, 1000, GlColor.Gold),
-            SkeePocket(0.27f, 0.18f, 0.054f * rScale, 500, GlColor.Magenta),
-            SkeePocket(0.73f, 0.18f, 0.054f * rScale, 500, GlColor.Magenta),
-            SkeePocket(0.50f, 0.28f, 0.068f * rScale, 250, GlColor.Cyan),
-            SkeePocket(0.50f, 0.41f, 0.082f * rScale, 100, GlColor.VictoryGreen)
-        )
+    val rScale = (tuning.skeeRingRadiusScale * modifiers.paddleAndReachScale).coerceIn(0.68f, 1.75f)
+    val pockets = com.example.physics.SkeeBallPhysics.defaultPockets
+    val physicsLoop = remember { com.example.physics.FixedTimestepLoop() }
+    val swipeTracker = remember { com.example.physics.SwipeVelocityTracker() }
+    val activeBall = remember {
+        com.example.physics.RigidBody3D(x = 0f, y = 0f, z = 0.08f, isGrounded = true, isStopped = true)
     }
+    val hasLaunchedRamp = remember { booleanArrayOf(false) }
+    val stopHoldTimer = remember { floatArrayOf(0f) }
+    val stoppedShortOfRamp = remember { booleanArrayOf(false) }
+
     val snap = remember { SkeeRenderSnapshot() }
     val fx = remember { N64FxController() }
     val mirrorFlip = reversedControls || mutator == EliteMutator.MIRROR_CIRCUIT
 
+    // Alley coordinate projection helpers (shared between physics events and OpenGL viewport!)
+    val laneW = 6.2f
+    val laneL = 13.4f
+    fun alleyToWx(ax: Float) = (ax / com.example.physics.SkeeBallPhysics.ALLEY_HALF_WIDTH) * (laneW * 0.48f)
+    fun alleyToWz(az: Float) = (0.50f - az) * laneL
+    fun alleyToWy(ay: Float) = ay * 7.8f
+    fun alleyToScreenNx(ax: Float) = (0.5f + ax / (com.example.physics.SkeeBallPhysics.ALLEY_HALF_WIDTH * 2.15f)).coerceIn(0.08f, 0.92f)
+    fun alleyToScreenNy(az: Float) = (0.92f - az * 0.78f).coerceIn(0.10f, 0.92f)
+
+    fun resetReadyBall(keepBallCount: Boolean = false) {
+        if (!keepBallCount) {
+            val nextLeft = ballsLeft - 1
+            if (!bossMode && nextLeft <= 0) {
+                ballsLeft = 0
+                onRoundComplete(score, goldenTickets)
+                return
+            }
+            ballsLeft = nextLeft.coerceAtLeast(1)
+        }
+        ballState = 0
+        hasLaunchedRamp[0] = false
+        stoppedShortOfRamp[0] = false
+        stopHoldTimer[0] = 0f
+        activeBall.x = aimX.coerceIn(-0.32f, 0.32f)
+        activeBall.y = 0f
+        activeBall.z = 0.08f
+        activeBall.vx = 0f; activeBall.vy = 0f; activeBall.vz = 0f
+        activeBall.rotX = 0f; activeBall.rotZ = 0f
+        activeBall.isGrounded = true
+        activeBall.isStopped = true
+        passedDoubleGate = 0
+        midTicketActive = 1
+        midTicketX = Random.nextDouble(-0.24, 0.24).toFloat()
+    }
+
     fun syncSnap() {
-        snap.ballX = ballX
-        snap.ballY = ballY
-        snap.ballActive = ballActive == 1
+        snap.ballX = if (ballState == 0) aimX else activeBall.x
+        snap.ballY = if (ballState == 0) 0f else activeBall.y
+        snap.ballZ = if (ballState == 0) 0.08f else activeBall.z
+        snap.ballRotX = activeBall.rotX
+        snap.ballRotZ = activeBall.rotZ
+        snap.ballActive = ballState == 1
+        snap.ballStopped = ballState == 2
         snap.gateX = gateX
         snap.passedGate = passedDoubleGate == 1
         snap.midTicketX = midTicketX
         snap.midTicketActive = midTicketActive == 1
         snap.pockets = pockets
+        snap.targetScale = rScale
     }
 
     LaunchedEffect(Unit) { syncSnap() }
 
     LaunchedEffect(isPaused) {
         if (isPaused) return@LaunchedEffect
+        physicsLoop.reset()
         var lastNanos = 0L
         var animClock = 0f
+        var rimSoundCooldown = 0f
         while (true) {
             withFrameNanos { now ->
                 if (lastNanos == 0L) { lastNanos = now; return@withFrameNanos }
                 val rawDt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 lastNanos = now
                 fx.step(rawDt)
-                val dt = rawDt * tuning.globalGameSpeed * (if (bossMode) tuning.bossOverdriveSpeedMult else 1f)
-                animClock += dt * (if (isElite) 5.2f else 4f)
+                if (rimSoundCooldown > 0f) rimSoundCooldown = (rimSoundCooldown - rawDt).coerceAtLeast(0f)
 
-                gateX = 0.5f + sin(animClock * 0.85f) * 0.25f
+                val scaledDt = rawDt * tuning.globalGameSpeed * (if (bossMode) tuning.bossOverdriveSpeedMult else 1f)
+                animClock += scaledDt * (if (isElite) 4.4f else 3.2f)
+                gateX = sin(animClock * 0.85f) * 0.24f
 
-                if (ballActive == 1) {
-                    ballX += ballVx * dt
-                    ballY += ballVy * dt
-                    ballVx += ballSpin * dt * 1.4f
-                    ballVy += 0.58f * dt
-
-                    val depth = ((0.92f - ballY) / 0.84f).coerceIn(0f, 1f)
-                    val leftWall = 0.12f + depth * 0.09f
-                    val rightWall = 0.88f - depth * 0.09f
-                    if (ballX < leftWall) { ballX = leftWall; ballVx = abs(ballVx) * 0.7f }
-                    if (ballX > rightWall) { ballX = rightWall; ballVx = -abs(ballVx) * 0.7f }
-
-                    if (passedDoubleGate == 0 && ballY in 0.50f..0.58f && abs(ballX - gateX) < 0.12f) {
-                        passedDoubleGate = 1
-                        fx.emitHit((gateX - 0.5f) * 6.2f, 0.6f, (0.54f - 0.5f) * 13.0f, GlColor.VictoryGreen, "2x GATE!!", Color(0xFF47FF9C), gateX, 0.50f, shake = 0.12f, count = 12, bigPopup = true)
-                        N64SoundEngine.playPaddleBounce()
-                    }
-
-                    if (midTicketActive == 1 && hypot(ballX - midTicketX, ballY - 0.63f) < 0.09f + modifiers.ticketMagnetRadius * 0.3f) {
-                        midTicketActive = 0
-                        goldenTickets += 1
-                        score += 90
-                        onScoreDelta?.invoke(90)
-                        onGoldenTicketCaught?.invoke()
-                        fx.emitJackpotConfetti((midTicketX - 0.5f) * 6.2f, 0.8f, (0.63f - 0.5f) * 13.0f, "+1 TICKET!", midTicketX, 0.58f)
-                        N64SoundEngine.playGoldenTicketCatch()
-                    }
-
-                    if (ballY < 0.46f && ballVy > -0.38f) {
-                        val hit = pockets.firstOrNull { p -> hypot(ballX - p.x, ballY - p.y) <= p.radius }
-                        if (hit != null && !(bossShieldActive && Random.nextFloat() < 0.25f)) {
-                            val mult = if (passedDoubleGate == 1) 2 else 1
-                            val gained = hit.points * mult
-                            score += gained
-                            onScoreDelta?.invoke(gained)
-                            val px = (hit.x - 0.5f) * 6.2f
-                            val pz = (hit.y - 0.5f) * 13.0f
-                            if (hit.points >= 500) {
-                                fx.emitJackpotConfetti(px, 0.9f, pz, "BULLSEYE +$gained!!", hit.x, hit.y + 0.12f)
-                                N64SoundEngine.playJackpotFanfare()
-                            } else {
-                                fx.emitHit(px, 0.6f, pz, hit.color, "+$gained PTS!", CollectibleTokenGold, hit.x, hit.y + 0.12f, shake = 0.15f, count = 12)
-                                N64SoundEngine.playSkeePocket()
-                            }
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            finishBallRoll(bossMode, ballsLeft - 1, { ballsLeft = it }, {
-                                ballActive = 0; ballX = 0.5f; ballY = 0.88f; passedDoubleGate = 0
-                                midTicketActive = 1; midTicketX = Random.nextDouble(0.28, 0.72).toFloat()
-                            }, { onRoundComplete(score, goldenTickets) })
+                if (ballState == 2) {
+                    stopHoldTimer[0] -= rawDt
+                    if (stopHoldTimer[0] <= 0f) {
+                        if (!stoppedShortOfRamp[0]) {
+                            score += 25
+                            onScoreDelta?.invoke(25)
                         }
+                        resetReadyBall(keepBallCount = stoppedShortOfRamp[0])
+                        statusBanner = "READY! Flick briskly to clear the wooden ramp!"
                     }
+                } else if (ballState == 1) {
+                    physicsLoop.advance(scaledDt) { fixedDt ->
+                        if (ballState != 1) return@advance
 
-                    if (ballY < 0.04f || (ballY > 0.94f && ballVy > 0f)) {
-                        score += 50
-                        onScoreDelta?.invoke(50)
-                        N64SoundEngine.playPaddleBounce()
-                        finishBallRoll(bossMode, ballsLeft - 1, { ballsLeft = it }, {
-                            ballActive = 0; ballX = 0.5f; ballY = 0.88f; passedDoubleGate = 0
-                            midTicketActive = 1; midTicketX = Random.nextDouble(0.28, 0.72).toFloat()
-                        }, { onRoundComplete(score, goldenTickets) })
+                        // Gentle spin curve scaled by tuning while rolling
+                        if (activeBall.isGrounded && !hasLaunchedRamp[0]) {
+                            activeBall.vx += activeBall.angVz * tuning.skeeSpinCurveScale * 0.04f * fixedDt
+                        }
+
+                        val ev = com.example.physics.SkeeBallPhysics.step(
+                            ball = activeBall,
+                            dt = fixedDt,
+                            pockets = pockets,
+                            targetScale = rScale,
+                            hasLaunchedRamp = hasLaunchedRamp[0]
+                        )
+
+                        // Roving 2x Gate near ramp approach
+                        if (passedDoubleGate == 0 && activeBall.z in 0.40f..0.52f && abs(activeBall.x - gateX) < 0.125f) {
+                            passedDoubleGate = 1
+                            statusBanner = "2x GATE ACTIVATED!! LAND A POCKET!"
+                            fx.emitHit(
+                                alleyToWx(gateX), 0.75f, alleyToWz(0.46f),
+                                GlColor.VictoryGreen, "2x GATE!!", Color(0xFF47FF9C),
+                                alleyToScreenNx(gateX), alleyToScreenNy(0.46f),
+                                shake = 0.10f, count = 12, bigPopup = true
+                            )
+                            N64SoundEngine.playPaddleBounce()
+                        }
+
+                        // Mid-alley Golden Ticket
+                        if (midTicketActive == 1 && hypot(activeBall.x - midTicketX, activeBall.z - 0.34f) < 0.095f + modifiers.ticketMagnetRadius * 0.25f) {
+                            midTicketActive = 0
+                            goldenTickets += 1
+                            score += 90
+                            onScoreDelta?.invoke(90)
+                            onGoldenTicketCaught?.invoke()
+                            fx.emitJackpotConfetti(
+                                alleyToWx(midTicketX), 0.85f, alleyToWz(0.34f),
+                                "+1 TICKET!", alleyToScreenNx(midTicketX), alleyToScreenNy(0.34f)
+                            )
+                            N64SoundEngine.playGoldenTicketCatch()
+                        }
+
+                        when (ev) {
+                            is com.example.physics.SkeeStepEvent.RampLaunched -> {
+                                hasLaunchedRamp[0] = true
+                                statusBanner = "AIRBORNE ARC!! WATCH THE RIM!"
+                                fx.emitHit(
+                                    alleyToWx(activeBall.x), alleyToWy(activeBall.y) + 0.35f, alleyToWz(activeBall.z),
+                                    GlColor.WarmLantern, "WHOOSH!", CollectibleTokenGold,
+                                    alleyToScreenNx(activeBall.x), alleyToScreenNy(activeBall.z),
+                                    shake = 0.06f, count = 8
+                                )
+                                N64SoundEngine.playJumpBoing()
+                            }
+                            is com.example.physics.SkeeStepEvent.RimBounce -> {
+                                statusBanner = "RIM BOUNCE!! WILL IT DROP?!"
+                                if (rimSoundCooldown <= 0f) {
+                                    rimSoundCooldown = 0.12f
+                                    fx.emitHit(
+                                        alleyToWx(activeBall.x), alleyToWy(activeBall.y) + 0.35f, alleyToWz(activeBall.z),
+                                        GlColor.Gold, "CLACK!", CollectibleTokenGold,
+                                        alleyToScreenNx(activeBall.x), alleyToScreenNy(activeBall.z),
+                                        shake = 0.09f, count = 7
+                                    )
+                                    N64SoundEngine.playPaddleBounce()
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                            is com.example.physics.SkeeStepEvent.RailBounce -> {
+                                if (rimSoundCooldown <= 0f) {
+                                    rimSoundCooldown = 0.12f
+                                    N64SoundEngine.playPaddleBounce()
+                                }
+                            }
+                            is com.example.physics.SkeeStepEvent.PocketScored -> {
+                                val pocket = ev.pocket
+                                if (!(bossShieldActive && Random.nextFloat() < 0.22f)) {
+                                    val mult = if (passedDoubleGate == 1) 2 else 1
+                                    val gained = pocket.points * 10 * mult
+                                    score += gained
+                                    onScoreDelta?.invoke(gained)
+                                    statusBanner = if (pocket.isGolden) "CORNER 100 JACKPOT!! +$gained!" else "${pocket.points} PT POCKET!! +$gained!"
+                                    val px = alleyToWx(pocket.x)
+                                    val pz = alleyToWz(pocket.z)
+                                    val py = alleyToWy(com.example.physics.SkeeBallPhysics.scoringBoardHeightAt(pocket.z)) + 0.65f
+                                    if (pocket.points >= 50) {
+                                        fx.emitJackpotConfetti(px, py, pz, "JACKPOT +$gained!!", alleyToScreenNx(pocket.x), alleyToScreenNy(pocket.z))
+                                        N64SoundEngine.playJackpotFanfare()
+                                    } else {
+                                        fx.emitHit(
+                                            px, py, pz,
+                                            if (pocket.points >= 30) GlColor.Cyan else GlColor.VictoryGreen,
+                                            "+$gained PTS!", CollectibleTokenGold,
+                                            alleyToScreenNx(pocket.x), alleyToScreenNy(pocket.z),
+                                            shake = 0.14f, count = 12, bigPopup = pocket.points >= 30
+                                        )
+                                        N64SoundEngine.playSkeePocket()
+                                    }
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                } else {
+                                    statusBanner = "BOSS SHIELD DEFLECTED POCKET!"
+                                    N64SoundEngine.playPaddleBounce()
+                                }
+                                resetReadyBall(keepBallCount = false)
+                            }
+                            is com.example.physics.SkeeStepEvent.CameToFullStop -> {
+                                ballState = 2
+                                stopHoldTimer[0] = 0.68f
+                                stoppedShortOfRamp[0] = !hasLaunchedRamp[0]
+                                statusBanner = if (stoppedShortOfRamp[0]) {
+                                    "SOFT ROLL STOPPED! Flick briskly to jump the ramp! (Ball Returned)"
+                                } else {
+                                    "BALL STOPPED ON DECK! (+25 Consolation)"
+                                }
+                                fx.emitHit(
+                                    alleyToWx(activeBall.x), alleyToWy(activeBall.y) + 0.3f, alleyToWz(activeBall.z),
+                                    GlColor.WarmWood, if (stoppedShortOfRamp[0]) "STOPPED!" else "+25",
+                                    KazooElectricCyan, alleyToScreenNx(activeBall.x), alleyToScreenNy(activeBall.z),
+                                    shake = 0.04f, count = 5
+                                )
+                            }
+                            com.example.physics.SkeeStepEvent.None -> Unit
+                        }
                     }
                 }
                 syncSnap()
@@ -584,8 +708,8 @@ fun SkeeBallGame(
         if (!bossMode) {
             MiniGameHudBar(
                 leftLabel = "SCORE: $score / $targetScore",
-                midLabel = "SKEE-BALLS: $ballsLeft",
-                rightLabel = if (passedDoubleGate == 1) "2x ACTIVE! • ${goldenTickets}T" else "SWIPE UP! • ${goldenTickets}T",
+                midLabel = "BALLS: $ballsLeft",
+                rightLabel = if (passedDoubleGate == 1) "2x GATE! • ${goldenTickets}T" else "${goldenTickets}T",
                 progress = (score.toFloat() / targetScore.coerceAtLeast(1)).coerceIn(0f, 1f)
             )
         }
@@ -594,120 +718,247 @@ fun SkeeBallGame(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pointerInput(mirrorFlip) {
-                    var dragDx = 0f
-                    var dragDy = 0f
+                .pointerInput(mirrorFlip, tuning.skeeSwipePowerScale) {
                     detectDragGestures(
                         onDragStart = { offset ->
-                            dragDx = 0f; dragDy = 0f
-                            if (ballActive == 0) ballX = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0.22f, 0.78f)
+                            if (ballState == 0) {
+                                val nowMs = System.nanoTime() / 1_000_000L
+                                swipeTracker.begin(offset.x, offset.y, nowMs)
+                                val nx = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0.18f, 0.82f)
+                                aimX = ((nx - 0.5f) * 2f * 0.34f) * (if (mirrorFlip) -1f else 1f)
+                                isDragging = 1
+                                dragPreviewDx = 0f
+                                dragPreviewDy = 0f
+                            }
                         },
-                        onDrag = { change, drag -> change.consume(); dragDx += drag.x; dragDy += drag.y },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            if (ballState == 0) {
+                                val nowMs = System.nanoTime() / 1_000_000L
+                                swipeTracker.addSample(change.position.x, change.position.y, nowMs)
+                                dragPreviewDx += drag.x
+                                dragPreviewDy += drag.y
+                                // Allow gentle horizontal adjustment before upward flick commits
+                                if (dragPreviewDy > -36f) {
+                                    val dxNorm = (drag.x / size.width.coerceAtLeast(1)) * (if (mirrorFlip) -1f else 1f)
+                                    aimX = (aimX + dxNorm * 0.85f).coerceIn(-0.34f, 0.34f)
+                                }
+                            }
+                        },
+                        onDragCancel = { isDragging = 0 },
                         onDragEnd = {
-                            if (ballActive == 0 && dragDy < -30f) {
-                                val upSpeed = (-dragDy / size.height.coerceAtLeast(1)).coerceIn(0.25f, 0.95f)
-                                val sideRatio = (dragDx / size.width.coerceAtLeast(1)) * (if (mirrorFlip) -1f else 1f)
-                                ballVy = -(0.88f + upSpeed * 0.78f) * tuning.skeeSwipePowerScale
-                                ballVx = sideRatio * 0.55f
-                                ballSpin = sideRatio * 1.15f * tuning.skeeSpinCurveScale
-                                ballActive = 1
-                                N64SoundEngine.playClawGrab()
+                            isDragging = 0
+                            if (ballState == 0) {
+                                val nowMs = System.nanoTime() / 1_000_000L
+                                val measured = swipeTracker.computeVelocity(
+                                    arenaWidthPx = size.width.toFloat(),
+                                    arenaHeightPx = size.height.toFloat(),
+                                    nowMs = nowMs
+                                )
+                                val adjustedSwipe = if (mirrorFlip) {
+                                    measured.copy(vxNorm = -measured.vxNorm)
+                                } else measured
+
+                                if (adjustedSwipe.vyNorm > 0.08f || adjustedSwipe.totalDragDist > 0.04f) {
+                                    val launched = com.example.physics.SkeeBallPhysics.createBallFromSwipe(
+                                        startX = aimX,
+                                        swipe = adjustedSwipe,
+                                        powerScale = tuning.skeeSwipePowerScale
+                                    )
+                                    activeBall.x = launched.x
+                                    activeBall.y = launched.y
+                                    activeBall.z = launched.z
+                                    activeBall.vx = launched.vx
+                                    activeBall.vy = launched.vy
+                                    activeBall.vz = launched.vz
+                                    activeBall.angVz = (adjustedSwipe.vxNorm * 0.65f).coerceIn(-1.5f, 1.5f)
+                                    activeBall.rotX = 0f
+                                    activeBall.rotZ = 0f
+                                    activeBall.isGrounded = true
+                                    activeBall.isStopped = false
+                                    hasLaunchedRamp[0] = false
+                                    ballState = 1
+                                    statusBanner = if (launched.vz < 0.68f) "GENTLE ROLL..." else "CRISP FLICK!! CLIMBING RAMP!"
+                                    N64SoundEngine.playClawGrab()
+                                }
                             }
                         }
                     )
                 }
         ) {
-            // LIVE OPENGL ES 2.0 3D WOODGRAIN SKEE-BALL ALLEY!
+            // LIVE OPENGL ES 2.0 WARM RAREWARE BOARDWALK 3D SKEE-BALL ALLEY!
             N64GlViewport(modifier = Modifier.fillMaxSize()) { ctx, t, aspect ->
-                val laneW = 6.2f
-                val laneL = 13.0f
-                fun toWx(nx: Float) = (nx - 0.5f) * laneW
-                fun toWz(ny: Float) = (ny - 0.5f) * laneL
-
                 val (shx, shy) = fx.shakeOffset(t)
                 ctx.beginFrame(
-                    clearColor = GlColor(0.08f, 0.04f, 0.18f),
+                    clearColor = GlColor(0.30f, 0.56f, 0.86f),
                     timeSec = t,
                     aspect = aspect,
-                    fovY = 46f,
-                    eyeX = shx,
-                    eyeY = 7.4f + shy,
-                    eyeZ = 10.6f,
-                    centerX = shx * 0.5f,
-                    centerY = 0.2f + shy * 0.4f,
-                    centerZ = -0.8f,
-                    fogColor = GlColor(0.14f, 0.06f, 0.25f),
-                    fogStart = 12f,
-                    fogEnd = 30f
+                    fovY = 45f,
+                    eyeX = shx + snap.ballX * 0.55f,
+                    eyeY = 6.9f + shy,
+                    eyeZ = 10.4f,
+                    centerX = shx * 0.4f,
+                    centerY = 0.55f + shy * 0.3f,
+                    centerZ = -1.2f,
+                    fogColor = GlColor(0.92f, 0.80f, 0.64f),
+                    fogStart = 15f,
+                    fogEnd = 42f
                 )
+                ctx.drawSkyDome(t, GlColor(0.24f, 0.56f, 0.92f), GlColor(1.0f, 0.86f, 0.62f), cloudPuffs = 4)
+                ctx.setPointLight(0, 0f, 3.6f, alleyToWz(0.88f), GlColor.WarmLantern, radius = 9.5f)
+                ctx.setPointLight(1, alleyToWx(snap.ballX), alleyToWy(snap.ballY) + 1.4f, alleyToWz(snap.ballZ), GlColor.Gold, radius = 5.5f)
 
-                // Wooden 3D Alley Ramp + Carnival Striped Backboard + Skylight Arch + Side Rails
+                // Flat Honey-Oak Wooden Rolling Alley (z = 0.0 -> RAMP_START_Z)
+                val flatLen = laneL * com.example.physics.SkeeBallPhysics.RAMP_START_Z
                 ctx.push()
-                ctx.translate(0f, -0.35f, 0f)
-                ctx.scale(laneW, 0.5f, laneL + 1.0f)
+                ctx.translate(0f, -0.30f, alleyToWz(com.example.physics.SkeeBallPhysics.RAMP_START_Z * 0.5f))
+                ctx.scale(laneW, 0.52f, flatLen + 0.5f)
                 ctx.drawMesh(ctx.meshes.box, GlColor.WarmWood, GlColor.Gold, 0.45f, N64Pattern.WOODGRAIN)
                 ctx.pop()
+
+                // True 3D Curved Wooden Launch Ramp (z = 0.50 -> 0.64)!
+                val rampStartWz = alleyToWz(com.example.physics.SkeeBallPhysics.RAMP_START_Z)
+                val rampLipWz = alleyToWz(com.example.physics.SkeeBallPhysics.RAMP_LIP_Z)
+                val rampLenW = abs(rampStartWz - rampLipWz)
+                val rampHeightW = alleyToWy(com.example.physics.SkeeBallPhysics.RAMP_PEAK_Y)
                 ctx.push()
-                ctx.translate(0f, 1.45f, -(laneL * 0.5f + 0.55f))
-                ctx.scale(laneW + 1.0f, 3.2f, 0.45f)
-                ctx.drawMesh(ctx.meshes.box, GlColor(0.95f, 0.88f, 0.96f), GlColor.Gold, 0.5f, N64Pattern.CARNIVAL_STRIPES)
+                ctx.translate(0f, -0.04f, (rampStartWz + rampLipWz) * 0.5f)
+                ctx.scale(laneW * 0.98f, rampHeightW.coerceAtLeast(0.85f), rampLenW)
+                ctx.drawMesh(ctx.meshes.curvedRamp, GlColor.HoneyOak, GlColor.WarmLantern, 0.55f, N64Pattern.WOODGRAIN)
+                ctx.pop()
+
+                // Sloped Wooden Target Deck Behind Ramp (z = 0.64 -> 0.98)
+                val boardMidWz = alleyToWz(0.81f)
+                val boardLenW = laneL * (com.example.physics.SkeeBallPhysics.BOARD_BACK_Z - com.example.physics.SkeeBallPhysics.RAMP_LIP_Z)
+                ctx.push()
+                ctx.translate(0f, 0.36f, boardMidWz)
+                ctx.rotate(14f, 1f, 0f, 0f)
+                ctx.scale(laneW, 0.52f, boardLenW + 0.4f)
+                ctx.drawMesh(ctx.meshes.box, GlColor.HoneyOak, GlColor.Gold, 0.45f, N64Pattern.WOODGRAIN)
+                ctx.pop()
+
+                // Carnival Striped Backboard + Brass Storybook Skylight Arch + Timber Side Rails
+                ctx.push()
+                ctx.translate(0f, 2.15f, alleyToWz(1.01f))
+                ctx.scale(laneW + 1.1f, 3.6f, 0.48f)
+                ctx.drawMesh(ctx.meshes.box, GlColor.Cream, GlColor.Gold, 0.45f, N64Pattern.CARNIVAL_STRIPES)
                 ctx.pop()
                 ctx.push()
-                ctx.translate(0f, 0.8f, -1.5f)
-                ctx.scale(laneW * 0.56f, 3.0f, 0.55f)
-                ctx.drawMesh(ctx.meshes.archRib, GlColor.Gold, GlColor.Cream, 0.9f, N64Pattern.METALLIC)
+                ctx.translate(0f, 0.95f, alleyToWz(0.58f))
+                ctx.scale(laneW * 0.58f, 3.1f, 0.56f)
+                ctx.drawMesh(ctx.meshes.archRib, GlColor.Brass, GlColor.WarmLantern, 0.90f, N64Pattern.HONEYCOMB_BRASS)
                 ctx.pop()
                 for (side in listOf(-1f, 1f)) {
                     ctx.push()
-                    ctx.translate(side * (laneW * 0.5f + 0.24f), 0.15f, 0f)
-                    ctx.scale(0.36f, 0.65f, laneL + 1.0f)
-                    ctx.drawMesh(ctx.meshes.box, GlColor.Magenta, GlColor.Gold, 0.7f, N64Pattern.NEON_CRT)
+                    ctx.translate(side * (laneW * 0.5f + 0.26f), 0.24f, 0f)
+                    ctx.scale(0.42f, 0.80f, laneL + 1.2f)
+                    ctx.drawMesh(ctx.meshes.box, GlColor.KazooieRed, GlColor.Gold, 0.65f, N64Pattern.WOODGRAIN)
                     ctx.pop()
                 }
 
-                // Glowing 3D Chattering Target Pockets at the far ramp end!
+                // Raised 3D Target Pockets with Real Rim Tori + Cheeky Googly Eyes!
                 snap.pockets.forEach { p ->
-                    val px = toWx(p.x)
-                    val pz = toWz(p.y)
-                    val pr = p.radius * laneW * 1.15f
-                    ctx.drawContactShadow(px, -0.07f, pz, pr * 1.1f, pr * 1.1f, 0.48f)
+                    val px = alleyToWx(p.x)
+                    val pz = alleyToWz(p.z)
+                    val deckY = alleyToWy(com.example.physics.SkeeBallPhysics.scoringBoardHeightAt(p.z))
+                    val rimWorldR = (p.rimRadius * snap.targetScale / com.example.physics.SkeeBallPhysics.ALLEY_HALF_WIDTH) * (laneW * 0.48f)
+                    val pColor = when {
+                        p.isGolden -> GlColor.JiggyGold
+                        p.points >= 50 -> GlColor.KazooieRed
+                        p.points >= 30 -> GlColor.BanjoCobalt
+                        p.points >= 20 -> GlColor.TavernAmber
+                        else -> GlColor.SpiralEmerald
+                    }
+                    // Dark hollow pocket cup inside
                     ctx.push()
-                    ctx.translate(px, 0.10f, pz)
-                    ctx.scale(pr, 0.26f, pr)
-                    ctx.drawMesh(ctx.meshes.thickTorus, p.color, GlColor.Cream, 1.0f, N64Pattern.NEON_CRT, emissive = 0.22f)
+                    ctx.translate(px, deckY + 0.02f, pz)
+                    ctx.scale(rimWorldR * 0.78f, 0.08f, rimWorldR * 0.78f)
+                    ctx.drawMesh(ctx.meshes.cylinder, GlColor.Mahogany, GlColor.Charcoal, 0.1f)
                     ctx.pop()
+                    // Raised 3D Rim Torus (matches SkeeBallPhysics rim collision zone!)
                     ctx.push()
-                    ctx.translate(px, 0.36f, pz - pr * 0.7f)
-                    N64CharacterRigs.drawGooglyEyes3D(ctx, spacing = 0.34f * tuning.googlyEyeScale, radius = 0.14f * tuning.googlyEyeScale, mood = if (p.points >= 1000) EyeMood.HAPPY else EyeMood.CHEEKY)
+                    ctx.translate(px, deckY + 0.18f, pz)
+                    ctx.rotate(14f, 1f, 0f, 0f)
+                    ctx.scale(rimWorldR, 0.30f, rimWorldR)
+                    ctx.drawMesh(
+                        ctx.meshes.thickTorus,
+                        pColor,
+                        GlColor.Cream,
+                        0.95f,
+                        if (p.isGolden) N64Pattern.HONEYCOMB_BRASS else N64Pattern.METALLIC,
+                        emissive = if (p.isGolden) 0.25f else 0.10f
+                    )
                     ctx.pop()
+                    if (p.isGolden || p.points == 50) {
+                        ctx.push()
+                        ctx.translate(px, deckY + 0.46f, pz - rimWorldR * 0.75f)
+                        N64CharacterRigs.drawGooglyEyes3D(
+                            ctx,
+                            spacing = 0.30f * tuning.googlyEyeScale,
+                            radius = 0.12f * tuning.googlyEyeScale,
+                            mood = if (p.isGolden) EyeMood.HAPPY else EyeMood.CHEEKY,
+                            timeSec = t
+                        )
+                        ctx.pop()
+                    }
                 }
 
-                // Roving 3D 2x Neon Gate Arch
+                // Roving 3D 2x Bonus Gate Arch
                 ctx.push()
-                ctx.translate(toWx(snap.gateX), 0.32f, toWz(0.54f))
-                ctx.scale(1.4f, 0.28f, 0.28f)
-                ctx.drawMesh(ctx.meshes.box, if (snap.passedGate) GlColor.VictoryGreen else GlColor.Cyan, GlColor.White, 1.0f, N64Pattern.NEON_CRT, emissive = 0.35f)
+                ctx.translate(alleyToWx(snap.gateX), 0.36f, alleyToWz(0.46f))
+                ctx.scale(1.45f, 0.28f, 0.26f)
+                ctx.drawMesh(
+                    ctx.meshes.box,
+                    if (snap.passedGate) GlColor.VictoryGreen else GlColor.BanjoCobalt,
+                    GlColor.Gold,
+                    0.95f,
+                    N64Pattern.NEON_CRT,
+                    emissive = 0.30f
+                )
                 ctx.pop()
 
-                // Mid-Ramp Fluttering 3D Golden Ticket + Contact Shadow
+                // Mid-Alley 3D Golden Ticket
                 if (snap.midTicketActive) {
-                    val tx = toWx(snap.midTicketX); val tz = toWz(0.63f)
-                    ctx.drawContactShadow(tx, -0.07f, tz, 0.45f, 0.45f, 0.44f)
+                    val tx = alleyToWx(snap.midTicketX); val tz = alleyToWz(0.34f)
+                    ctx.drawContactShadow(tx, -0.02f, tz, 0.46f, 0.46f, 0.44f)
                     ctx.push()
-                    ctx.translate(tx, 0.55f, tz)
+                    ctx.translate(tx, 0.56f, tz)
                     ctx.scale(0.68f)
                     N64CharacterRigs.draw3DGoldenTicket(ctx, t, tuning.googlyEyeScale)
                     ctx.pop()
                 }
 
-                // Gleaming Metallic 3D Skee-Ball rolling up the ramp + Grounded Contact Shadow!
-                val bx = toWx(snap.ballX); val bz = toWz(snap.ballY)
-                ctx.drawContactShadow(bx, -0.07f, bz, 0.42f, 0.42f, 0.62f)
+                // 3D Skee-Ball with TRUE Height-Reactive Shadow, Parabolic Arc & 3D Rolling Spin!
+                val bx = alleyToWx(snap.ballX)
+                val bz = alleyToWz(snap.ballZ)
+                val ballFloorNormY = if (snap.ballZ > com.example.physics.SkeeBallPhysics.RAMP_LIP_Z) {
+                    com.example.physics.SkeeBallPhysics.scoringBoardHeightAt(snap.ballZ)
+                } else {
+                    com.example.physics.SkeeBallPhysics.rampHeightAt(snap.ballZ)
+                }
+                val floorWorldY = alleyToWy(ballFloorNormY)
+                val ballWorldY = alleyToWy(snap.ballY)
+                ctx.drawHeightShadow(
+                    x = bx,
+                    floorY = floorWorldY - 0.02f,
+                    z = bz,
+                    heightAboveFloor = (ballWorldY - floorWorldY).coerceAtLeast(0f),
+                    baseRadius = 0.44f,
+                    baseAlpha = 0.64f
+                )
                 ctx.push()
-                ctx.translate(bx, 0.34f, bz)
-                if (snap.ballActive) ctx.rotate(-t * 360f, 1f, 0f, 0f)
+                ctx.translate(bx, ballWorldY + 0.35f, bz)
+                ctx.rotate(snap.ballRotX, 1f, 0f, 0f)
+                ctx.rotate(snap.ballRotZ, 0f, 0f, 1f)
                 ctx.scale(0.36f)
-                ctx.drawMesh(ctx.meshes.sphere, GlColor.Orange, GlColor.Gold, 1.0f, N64Pattern.METALLIC)
+                ctx.drawMesh(
+                    ctx.meshes.sphere,
+                    if (snap.ballStopped) GlColor.WarmWood else GlColor.Orange,
+                    GlColor.Gold,
+                    1.0f,
+                    N64Pattern.WOODGRAIN,
+                    reflectivity = 0.32f
+                )
                 ctx.pop()
 
                 fx.render3D(ctx)
@@ -715,15 +966,28 @@ fun SkeeBallGame(
 
             N64FloatingPopupsOverlay(fx = fx)
 
-            if (ballActive == 0) {
+            // Live physics status readout at top
+            Text(
+                text = statusBanner,
+                style = MaterialTheme.typography.labelLarge,
+                color = CollectibleTokenGold,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp, start = 10.dp, end = 10.dp)
+            )
+
+            // Live Aim & Swipe Power Vector while ready or pulling back!
+            if (ballState == 0) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val bx = ballX * size.width
-                    val by = ballY * size.height
+                    val startPx = alleyToScreenNx(aimX) * size.width
+                    val startPy = size.height * 0.86f
+                    val arrowDx = if (isDragging == 1) (dragPreviewDx * (if (mirrorFlip) -0.55f else 0.55f)).coerceIn(-size.width * 0.25f, size.width * 0.25f) else 0f
+                    val arrowDy = if (isDragging == 1) dragPreviewDy.coerceIn(-size.height * 0.30f, -size.height * 0.06f) else -size.height * 0.14f
                     drawLine(
-                        color = KazooElectricCyan.copy(alpha = 0.55f),
-                        start = Offset(bx, by),
-                        end = Offset(bx, by - size.height * 0.16f),
-                        strokeWidth = 5f
+                        color = if (isDragging == 1) CollectibleTokenGold.copy(alpha = 0.85f) else KazooElectricCyan.copy(alpha = 0.55f),
+                        start = Offset(startPx, startPy),
+                        end = Offset(startPx + arrowDx, startPy + arrowDy),
+                        strokeWidth = if (isDragging == 1) 8f else 5f
                     )
                 }
             }
@@ -731,18 +995,3 @@ fun SkeeBallGame(
     }
 }
 
-private inline fun finishBallRoll(
-    bossMode: Boolean,
-    ballsLeft: Int,
-    updateBalls: (Int) -> Unit,
-    resetBall: () -> Unit,
-    onDone: () -> Unit
-) {
-    if (!bossMode && ballsLeft <= 0) {
-        updateBalls(0)
-        onDone()
-    } else {
-        updateBalls(ballsLeft.coerceAtLeast(1))
-        resetBall()
-    }
-}

@@ -383,6 +383,13 @@ class TokenSpireViewModel(application: Application) : AndroidViewModel(applicati
             ArcadeGameType.TOWER_STACKER -> t.stackerTargetScore
             ArcadeGameType.CYCLONE_STOPPER -> t.cycloneTargetScore
             ArcadeGameType.COIN_PUSHER -> t.pusherTargetScore
+            ArcadeGameType.ARCADE_HOPPER -> t.hopperTargetScore
+            ArcadeGameType.FRUIT_SLICE -> t.fruitTargetScore
+            ArcadeGameType.PLINKO_DROP -> t.plinkoTargetScore
+            ArcadeGameType.RING_TOSS -> t.ringTargetScore
+            ArcadeGameType.KEY_MASTER -> t.keyTargetScore
+            ArcadeGameType.ARCADE_FISHING -> t.fishingTargetScore
+            ArcadeGameType.LASER_DODGE -> t.laserTargetScore
         }
         val zoneScale = 1.0f + (zoneDifficulty - 1).coerceAtLeast(0) * 0.22f
         val eliteScale = if (isElite) 1.25f else 1.0f

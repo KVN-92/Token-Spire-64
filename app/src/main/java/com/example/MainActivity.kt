@@ -1,19 +1,26 @@
 package com.example
 
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -23,15 +30,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.N64SoundEngine
@@ -52,11 +63,14 @@ import com.example.ui.screens.TicketDispenserOverlay
 import com.example.ui.screens.VillainGloatScreen
 import com.example.ui.screens.VipKioskScreen
 import com.example.ui.screens.Zone3VictoryChoiceScreen
+import com.example.ui.theme.BanjoCobalt
+import com.example.ui.theme.CartoonInkOutline
+import com.example.ui.theme.CarvedHoneyOak
 import com.example.ui.theme.CollectibleTokenGold
-import com.example.ui.theme.JiggyVictoryGreen
-import com.example.ui.theme.KazooElectricCyan
-import com.example.ui.theme.N64CabinetPlum
+import com.example.ui.theme.SpiralEmerald
+import com.example.ui.theme.StorybookMahogany
 import com.example.ui.theme.TokenSpireTheme
+import com.example.ui.theme.WarmTimberTrim
 import com.example.viewmodel.TokenSpireScreen
 import com.example.viewmodel.TokenSpireViewModel
 
@@ -64,11 +78,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        enterImmersiveMode()
         setContent {
             TokenSpireTheme {
                 TokenSpireApp()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enterImmersiveMode()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            enterImmersiveMode()
+        }
+    }
+
+    private fun enterImmersiveMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 
@@ -77,28 +116,34 @@ fun TokenSpireApp(
     vm: TokenSpireViewModel = viewModel()
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val isFullBleedStage = state.screen is TokenSpireScreen.ActiveCabinet ||
+        state.screen is TokenSpireScreen.ActiveBoss ||
+        state.screen is TokenSpireScreen.MallMap
 
     Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = StorybookMahogany,
         topBar = {
-            TokenSpireTopBar(
-                isLobby = state.screen is TokenSpireScreen.Lobby,
-                isMuted = state.isMuted,
-                godModeActive = state.tuning.godMode,
-                showDebugWrench = state.tuning.showDebugWrench,
-                onNavigateHome = {
-                    N64SoundEngine.playMenuCancel()
-                    vm.navigateToLobby()
-                },
-                onToggleMute = {
-                    N64SoundEngine.playMenuMove()
-                    vm.toggleMute()
-                },
-                onOpenDebug = {
-                    N64SoundEngine.playMenuMove()
-                    vm.setDebugMenuOpen(true)
-                }
-            )
+            if (!isFullBleedStage) {
+                TokenSpireTopBar(
+                    isLobby = state.screen is TokenSpireScreen.Lobby,
+                    isMuted = state.isMuted,
+                    godModeActive = state.tuning.godMode,
+                    showDebugWrench = state.tuning.showDebugWrench,
+                    onNavigateHome = {
+                        N64SoundEngine.playMenuCancel()
+                        vm.navigateToLobby()
+                    },
+                    onToggleMute = {
+                        N64SoundEngine.playMenuMove()
+                        vm.toggleMute()
+                    },
+                    onOpenDebug = {
+                        N64SoundEngine.playMenuMove()
+                        vm.setDebugMenuOpen(true)
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Box(
@@ -282,6 +327,65 @@ fun TokenSpireApp(
                 }
             }
 
+            // Floating compact corner controls during full-bleed gameplay & map so 100% of screen is usable!
+            if (isFullBleedStage) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .displayCutoutPadding()
+                        .padding(top = 4.dp, end = 6.dp)
+                ) {
+                    if (state.screen is TokenSpireScreen.MallMap) {
+                        FloatingTimberControlButton(
+                            onClick = {
+                                N64SoundEngine.playMenuCancel()
+                                vm.navigateToLobby()
+                            },
+                            testTag = "topbar_home_btn"
+                        ) {
+                            Icon(
+                                Icons.Default.Home,
+                                contentDescription = stringResource(R.string.cd_back_lobby),
+                                tint = CollectibleTokenGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    FloatingTimberControlButton(
+                        onClick = {
+                            N64SoundEngine.playMenuMove()
+                            vm.toggleMute()
+                        },
+                        testTag = "topbar_mute_btn"
+                    ) {
+                        Icon(
+                            imageVector = if (state.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = stringResource(R.string.cd_mute_toggle),
+                            tint = BanjoCobalt,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    if (state.tuning.showDebugWrench) {
+                        FloatingTimberControlButton(
+                            onClick = {
+                                N64SoundEngine.playMenuMove()
+                                vm.setDebugMenuOpen(true)
+                            },
+                            testTag = "topbar_debug_wrench_btn"
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = stringResource(R.string.cd_debug_menu),
+                                tint = CollectibleTokenGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // Theatrical N64 Spinning Token Silhouette Iris-Wipe Transition
             SpinningIrisWipeOverlay(
                 wipeTriggerKey = state.irisWipeKey,
@@ -308,6 +412,24 @@ fun TokenSpireApp(
 }
 
 @Composable
+private fun FloatingTimberControlButton(
+    onClick: () -> Unit,
+    testTag: String,
+    content: @Composable () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .testTag(testTag)
+            .clip(CircleShape)
+            .background(CarvedHoneyOak.copy(alpha = 0.86f))
+            .border(1.5.dp, CollectibleTokenGold.copy(alpha = 0.85f), CircleShape)
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun TokenSpireTopBar(
     isLobby: Boolean,
     isMuted: Boolean,
@@ -317,17 +439,23 @@ private fun TokenSpireTopBar(
     onToggleMute: () -> Unit,
     onOpenDebug: () -> Unit
 ) {
-    Surface(
-        color = N64CabinetPlum,
-        tonalElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(WarmTimberTrim, CarvedHoneyOak, StorybookMahogany)
+                )
+            )
+            .border(1.dp, CollectibleTokenGold.copy(alpha = 0.45f), RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+            .displayCutoutPadding()
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!isLobby) {
@@ -342,19 +470,27 @@ private fun TokenSpireTopBar(
                         )
                     }
                 } else {
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                 }
-                Text(
-                    text = "TOKEN SPIRE 64",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = CollectibleTokenGold
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CartoonInkOutline.copy(alpha = 0.45f))
+                        .border(1.5.dp, CollectibleTokenGold.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "TOKEN SPIRE 64",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CollectibleTokenGold
+                    )
+                }
                 if (godModeActive) {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "[GOD]",
                         style = MaterialTheme.typography.labelMedium,
-                        color = JiggyVictoryGreen
+                        color = SpiralEmerald
                     )
                 }
             }
@@ -367,7 +503,7 @@ private fun TokenSpireTopBar(
                     Icon(
                         imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = stringResource(R.string.cd_mute_toggle),
-                        tint = KazooElectricCyan
+                        tint = BanjoCobalt
                     )
                 }
 

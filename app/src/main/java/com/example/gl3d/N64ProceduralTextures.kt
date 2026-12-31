@@ -13,11 +13,13 @@ import android.opengl.GLUtils
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Procedural N64 hand-painted-style surface texture & shading modes.
- * Each ID maps directly to a generated mipmapped GL_TEXTURE_2D uploaded on GL context creation!
+ * Procedural Banjo-Kazooie / Banjo-Tooie / Conker's Bad Fur Day hand-painted N64 texture bank.
+ * Authentic chunky 64x64 painterly brushwork softened with bilinear filtering + mipmaps,
+ * plus a Conker-style spherical MatCap reflection map for gleaming brass, chrome, and gold!
  */
 object N64Pattern {
     const val SOLID = 0
@@ -33,13 +35,19 @@ object N64Pattern {
     const val STARFIELD = 10
     const val SHADOW_BLOB = 11
     const val VELVET_PLUSH = 12
-    const val COUNT = 13
+    const val GRASS_DIRT = 13
+    const val MOSSY_STONE = 14
+    const val HONEYCOMB_BRASS = 15
+    const val SKY_CLOUDS = 16
+    const val WATER_RIPPLE = 17
+    const val MATCAP_ENV = 18
+    const val COUNT = 19
 }
 
 /**
- * Generates rich, late-90s Rareware N64 painted procedural bitmaps in memory and uploads them
- * to OpenGL ES 2.0 textures—giving every 3D floor, cabinet, bumper, ball, character, and sky
- * genuine tactile painted surface detail with zero APK bloat.
+ * Generates chunky 64x64 Rareware-style painted procedural bitmaps in memory and uploads them
+ * to OpenGL ES 2.0 textures—giving every 3D floor, booth, bumper, ball, character, and sky
+ * genuine Banjo/Conker N64 painted surface detail with zero APK bloat.
  */
 class N64TextureBank {
     private val texIds = IntArray(N64Pattern.COUNT)
@@ -49,18 +57,24 @@ class N64TextureBank {
         if (initialized) return
         GLES20.glGenTextures(N64Pattern.COUNT, texIds, 0)
         upload(N64Pattern.SOLID, buildSolidWhite(), repeat = true)
-        upload(N64Pattern.MALL_CARPET, buildMallCarpet(), repeat = true)
-        upload(N64Pattern.WOODGRAIN, buildWoodgrain(), repeat = true)
-        upload(N64Pattern.CHECKER_TILE, buildCheckerTile(), repeat = true)
-        upload(N64Pattern.NEON_CRT, buildNeonCrt(), repeat = true)
-        upload(N64Pattern.METALLIC, buildMetallicBrass(), repeat = true)
-        upload(N64Pattern.BRICK_WALL, buildPaintedBricks(), repeat = true)
+        upload(N64Pattern.MALL_CARPET, buildStorybookCarpet(), repeat = true)
+        upload(N64Pattern.WOODGRAIN, buildHoneyOakWoodgrain(), repeat = true)
+        upload(N64Pattern.CHECKER_TILE, buildTavernCheckerTile(), repeat = true)
+        upload(N64Pattern.NEON_CRT, buildWarmCrtPhosphor(), repeat = true)
+        upload(N64Pattern.METALLIC, buildHammeredBrass(), repeat = true)
+        upload(N64Pattern.BRICK_WALL, buildTerracottaBricks(), repeat = true)
         upload(N64Pattern.MUSHROOM_SPOTS, buildMushroomSpots(), repeat = true)
         upload(N64Pattern.BASKETBALL, buildBasketballLeather(), repeat = true)
         upload(N64Pattern.CARNIVAL_STRIPES, buildCarnivalStripes(), repeat = true)
         upload(N64Pattern.STARFIELD, buildStarfield(), repeat = true)
         upload(N64Pattern.SHADOW_BLOB, buildShadowBlob(), repeat = false)
         upload(N64Pattern.VELVET_PLUSH, buildVelvetPlush(), repeat = true)
+        upload(N64Pattern.GRASS_DIRT, buildSpiralMountainGrass(), repeat = true)
+        upload(N64Pattern.MOSSY_STONE, buildMossyCobble(), repeat = true)
+        upload(N64Pattern.HONEYCOMB_BRASS, buildHoneycombBrass(), repeat = true)
+        upload(N64Pattern.SKY_CLOUDS, buildSkyClouds(), repeat = true)
+        upload(N64Pattern.WATER_RIPPLE, buildWaterRipples(), repeat = true)
+        upload(N64Pattern.MATCAP_ENV, buildRarewareMatCap(), repeat = false)
         initialized = true
     }
 
@@ -93,71 +107,57 @@ class N64TextureBank {
         }
 
     /**
-     * Iconic 1990s blacklight arcade carpet with woven purple-indigo fiber noise,
-     * floating neon triangles, squiggles, and starburst confetti!
+     * Cozy late-90s Rareware storybook arcade rug (64x64 painterly weave with warm golden stars,
+     * honey diamonds, and cheerful retro confetti that softly blurs under N64 bilinear filtering!).
      */
-    private fun buildMallCarpet(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun buildStorybookCarpet(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(175, 165, 215)) // neutral-bright tintable base so GlColor controls hue!
+        c.drawColor(Color.rgb(218, 198, 178))
 
         val rng = Random(1998)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Subtle woven carpet cross-hatch fibers
-        paint.strokeWidth = 2f
-        for (i in 0 until 220) {
-            paint.color = if (i % 2 == 0) Color.argb(38, 255, 255, 255) else Color.argb(42, 45, 20, 95)
-            val x = rng.nextFloat() * size
-            val y = rng.nextFloat() * size
-            c.drawLine(x, y, x + rng.nextFloat() * 14f - 7f, y + rng.nextFloat() * 14f - 7f, paint)
+        // Chunky hand-painted tapestry brush strokes
+        for (i in 0 until 85) {
+            paint.color = if (i % 2 == 0) Color.argb(46, 255, 240, 210) else Color.argb(52, 110, 62, 36)
+            val x = rng.nextFloat() * s
+            val y = rng.nextFloat() * s
+            c.drawCircle(x, y, 2.2f + rng.nextFloat() * 3.5f, paint)
         }
 
-        // 90s geometric neon confetti shapes (triangles, rings, zigzags, stars)
+        // Playful warm storybook diamonds & golden arcade stars
         val palette = intArrayOf(
-            Color.rgb(255, 95, 175),
-            Color.rgb(65, 245, 255),
-            Color.rgb(255, 224, 70),
-            Color.rgb(130, 255, 120)
+            Color.rgb(255, 215, 70),
+            Color.rgb(240, 96, 68),
+            Color.rgb(75, 185, 255),
+            Color.rgb(122, 224, 112)
         )
-        for (i in 0 until 34) {
+        for (i in 0 until 12) {
             paint.color = palette[i % palette.size]
-            val cx = rng.nextFloat() * size
-            val cy = rng.nextFloat() * size
-            val r = 6f + rng.nextFloat() * 11f
-            when (i % 4) {
-                0 -> { // Retro triangle
+            val cx = (i % 4) * 16f + 8f + rng.nextFloat() * 4f - 2f
+            val cy = (i / 4) * 21f + 9f + rng.nextFloat() * 4f - 2f
+            when (i % 3) {
+                0 -> {
                     paint.style = Paint.Style.FILL
                     val p = Path().apply {
-                        moveTo(cx, cy - r)
-                        lineTo(cx + r * 0.9f, cy + r * 0.75f)
-                        lineTo(cx - r * 0.9f, cy + r * 0.75f)
+                        moveTo(cx, cy - 4.5f)
+                        lineTo(cx + 4.2f, cy)
+                        lineTo(cx, cy + 4.5f)
+                        lineTo(cx - 4.2f, cy)
                         close()
                     }
                     c.drawPath(p, paint)
                 }
-                1 -> { // Glowing neon ring
+                1 -> {
                     paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 3.2f
-                    c.drawCircle(cx, cy, r * 0.75f, paint)
+                    paint.strokeWidth = 2.1f
+                    c.drawCircle(cx, cy, 3.6f, paint)
                 }
-                2 -> { // Memphis squiggle
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 3.5f
-                    val p = Path().apply {
-                        moveTo(cx - r, cy)
-                        quadTo(cx - r * 0.3f, cy - r, cx, cy)
-                        quadTo(cx + r * 0.3f, cy + r, cx + r, cy)
-                    }
-                    c.drawPath(p, paint)
-                }
-                else -> { // 4-point arcade star
+                else -> {
                     paint.style = Paint.Style.FILL
-                    c.drawCircle(cx, cy, r * 0.35f, paint)
-                    paint.strokeWidth = 2.6f
-                    c.drawLine(cx - r, cy, cx + r, cy, paint)
-                    c.drawLine(cx, cy - r, cx, cy + r, paint)
+                    c.drawCircle(cx, cy, 2.4f, paint)
                 }
             }
         }
@@ -165,399 +165,538 @@ class N64TextureBank {
     }
 
     /**
-     * Warm Banjo-Kazooie Spiral Mountain painted wood planks with grain whorls,
-     * dark plank seams, and cartoon iron rivets!
+     * Iconic Banjo-Kazooie Spiral Mountain carved honey-oak timber planks (64x64)
+     * with chunky brushstrokes, dark mahogany seams, grain whorls, and cartoon iron rivets!
      */
-    private fun buildWoodgrain(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun buildHoneyOakWoodgrain(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val plankCount = 4
-        val plankW = size / plankCount.toFloat()
+        val pw = s / plankCount.toFloat()
         val rng = Random(77)
 
         for (p in 0 until plankCount) {
-            val left = p * plankW
-            val shade = 215 + (p % 2) * 20 - (p / 2) * 10
+            val left = p * pw
+            val base = 228 - (p % 2) * 18
+            paint.style = Paint.Style.FILL
             paint.shader = LinearGradient(
-                left, 0f, left + plankW, 0f,
-                Color.rgb(shade, (shade * 0.93f).toInt(), (shade * 0.84f).toInt()),
-                Color.rgb((shade * 0.84f).toInt(), (shade * 0.76f).toInt(), (shade * 0.68f).toInt()),
+                left, 0f, left + pw, 0f,
+                Color.rgb(base, (base * 0.88f).toInt(), (base * 0.72f).toInt()),
+                Color.rgb((base * 0.78f).toInt(), (base * 0.65f).toInt(), (base * 0.50f).toInt()),
                 Shader.TileMode.CLAMP
             )
-            c.drawRect(left, 0f, left + plankW, size.toFloat(), paint)
+            c.drawRect(left, 0f, left + pw, s.toFloat(), paint)
             paint.shader = null
 
-            // Flowing hand-painted wood grain lines
+            // Chunky painterly wood-grain bands
             paint.style = Paint.Style.STROKE
-            for (g in 0 until 10) {
-                paint.strokeWidth = 1.6f + rng.nextFloat() * 2.2f
-                paint.color = if (g % 3 == 0) Color.argb(65, 255, 240, 210) else Color.argb(72, 95, 52, 24)
-                val gx = left + 5f + (g + 0.5f) * (plankW - 10f) / 10f
+            for (g in 0 until 4) {
+                paint.strokeWidth = 1.6f
+                paint.color = if (g % 2 == 0) Color.argb(72, 92, 46, 18) else Color.argb(65, 255, 238, 198)
+                val gx = left + 2.5f + g * 3.2f
                 val path = Path().apply {
                     moveTo(gx, 0f)
-                    for (y in 16..size step 16) {
-                        val wobble = sin(y * 0.045f + p * 1.7f + g) * 3.8f
-                        lineTo(gx + wobble, y.toFloat())
+                    for (y in 8..s step 8) {
+                        lineTo(gx + sin(y * 0.16f + p * 1.9f + g) * 1.8f, y.toFloat())
                     }
                 }
                 c.drawPath(path, paint)
             }
 
-            // Dark plank vertical seam + subtle bevel highlight
-            paint.strokeWidth = 4f
-            paint.color = Color.argb(150, 58, 28, 12)
-            c.drawLine(left + 1.5f, 0f, left + 1.5f, size.toFloat(), paint)
-            paint.strokeWidth = 2f
-            paint.color = Color.argb(90, 255, 245, 220)
-            c.drawLine(left + 4.5f, 0f, left + 4.5f, size.toFloat(), paint)
+            // Bold dark ink plank bevel seam
+            paint.strokeWidth = 1.8f
+            paint.color = Color.argb(175, 52, 24, 10)
+            c.drawLine(left + 0.8f, 0f, left + 0.8f, s.toFloat(), paint)
 
-            // Cross seam & chunky cartoon nails
-            val crossY = if (p % 2 == 0) 96f else 184f
-            paint.strokeWidth = 3.5f
-            paint.color = Color.argb(145, 58, 28, 12)
-            c.drawLine(left, crossY, left + plankW, crossY, paint)
-
+            // Cross seam & chunky brass nails
+            val cy = if (p % 2 == 0) 22f else 46f
+            c.drawLine(left, cy, left + pw, cy, paint)
             paint.style = Paint.Style.FILL
-            for (nx in listOf(left + 14f, left + plankW - 14f)) {
-                paint.color = Color.rgb(75, 55, 45)
-                c.drawCircle(nx, crossY - 12f, 4.5f, paint)
-                c.drawCircle(nx, crossY + 12f, 4.5f, paint)
-                paint.color = Color.argb(140, 255, 248, 230)
-                c.drawCircle(nx - 1.2f, crossY - 13.2f, 1.8f, paint)
-                c.drawCircle(nx - 1.2f, crossY + 10.8f, 1.8f, paint)
-            }
+            paint.color = Color.rgb(72, 46, 28)
+            c.drawCircle(left + 4.5f, cy - 4f, 1.7f, paint)
+            c.drawCircle(left + pw - 4.5f, cy + 4f, 1.7f, paint)
+            paint.color = Color.argb(170, 255, 242, 200)
+            c.drawCircle(left + 4.0f, cy - 4.4f, 0.8f, paint)
+            c.drawCircle(left + pw - 5.0f, cy + 3.6f, 0.8f, paint)
         }
         return bmp
     }
 
     /**
-     * Glossy retro checker tile with inner bevel frames and subtle star glint!
+     * Warm Conker Cock-and-Plucker tavern & sunlit mall checker tile (64x64) with hand-painted grout!
      */
-    private fun buildCheckerTile(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun buildTavernCheckerTile(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val cells = 4
-        val step = size / cells.toFloat()
-
-        for (r in 0 until cells) {
-            for (col in 0 until cells) {
+        val step = s / 4f
+        for (r in 0 until 4) {
+            for (col in 0 until 4) {
                 val light = (r + col) % 2 == 0
                 val x = col * step
                 val y = r * step
                 paint.style = Paint.Style.FILL
                 paint.shader = LinearGradient(
                     x, y, x + step, y + step,
-                    if (light) Color.rgb(252, 250, 255) else Color.rgb(162, 168, 205),
-                    if (light) Color.rgb(220, 224, 242) else Color.rgb(126, 134, 178),
+                    if (light) Color.rgb(254, 246, 224) else Color.rgb(176, 152, 126),
+                    if (light) Color.rgb(232, 214, 182) else Color.rgb(138, 114, 92),
                     Shader.TileMode.CLAMP
                 )
                 c.drawRect(x, y, x + step, y + step, paint)
                 paint.shader = null
-
-                // Crisp beveled grout line
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 2.5f
-                paint.color = Color.argb(110, 40, 35, 78)
-                c.drawRect(x + 1.5f, y + 1.5f, x + step - 1.5f, y + step - 1.5f, paint)
-
-                // Gloss diagonal sheen on light tiles
-                if (light) {
-                    paint.strokeWidth = 4f
-                    paint.color = Color.argb(85, 255, 255, 255)
-                    c.drawLine(x + 8f, y + 18f, x + 20f, y + 8f, paint)
-                }
+                paint.strokeWidth = 1.4f
+                paint.color = Color.argb(120, 68, 42, 24)
+                c.drawRect(x + 0.7f, y + 0.7f, x + step - 0.7f, y + step - 0.7f, paint)
             }
         }
         return bmp
     }
 
     /**
-     * Glowing CRT phosphor scanline grid with bright warm center glow!
+     * Warm glowing CRT phosphor scanlines with bright center bloom (64x64).
      */
-    private fun buildNeonCrt(): Bitmap {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun buildWarmCrtPhosphor(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = RadialGradient(
-            size * 0.5f, size * 0.5f, size * 0.72f,
-            Color.rgb(255, 255, 255),
-            Color.rgb(185, 205, 235),
+            s * 0.5f, s * 0.5f, s * 0.72f,
+            Color.rgb(255, 255, 245),
+            Color.rgb(205, 214, 225),
             Shader.TileMode.CLAMP
         )
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        c.drawRect(0f, 0f, s.toFloat(), s.toFloat(), paint)
         paint.shader = null
-
-        // Phosphor horizontal scanlines + subtle neon grid
-        for (y in 0 until size step 4) {
-            paint.color = Color.argb(58, 20, 12, 50)
-            c.drawRect(0f, y.toFloat(), size.toFloat(), (y + 1.5f), paint)
-        }
-        paint.strokeWidth = 1.5f
-        paint.color = Color.argb(40, 255, 255, 255)
-        for (i in 0 until size step 32) {
-            c.drawLine(i.toFloat(), 0f, i.toFloat(), size.toFloat(), paint)
-            c.drawLine(0f, i.toFloat(), size.toFloat(), i.toFloat(), paint)
+        for (y in 0 until s step 4) {
+            paint.color = Color.argb(52, 34, 22, 16)
+            c.drawRect(0f, y.toFloat(), s.toFloat(), y + 1.4f, paint)
         }
         return bmp
     }
 
     /**
-     * Brushed N64 gold/brass/chrome sheen with diagonal specular bands!
+     * Hammered Rareware Jiggy brass & brushed gold (64x64).
      */
-    private fun buildMetallicBrass(): Bitmap {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun buildHammeredBrass(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(
-            0f, 0f, size.toFloat(), size.toFloat(),
+            0f, 0f, s.toFloat(), s.toFloat(),
             intArrayOf(
-                Color.rgb(215, 212, 205),
-                Color.rgb(255, 255, 248),
-                Color.rgb(182, 180, 175),
-                Color.rgb(250, 248, 240),
-                Color.rgb(205, 202, 195)
+                Color.rgb(218, 206, 184),
+                Color.rgb(255, 250, 228),
+                Color.rgb(184, 170, 148),
+                Color.rgb(252, 244, 215),
+                Color.rgb(210, 198, 176)
             ),
             null,
             Shader.TileMode.REPEAT
         )
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        c.drawRect(0f, 0f, s.toFloat(), s.toFloat(), paint)
         paint.shader = null
-
         val rng = Random(64)
-        paint.strokeWidth = 1.2f
-        for (i in 0 until 90) {
-            paint.color = if (i % 2 == 0) Color.argb(32, 255, 255, 255) else Color.argb(28, 70, 58, 40)
-            val y = rng.nextFloat() * size
-            c.drawLine(0f, y, size.toFloat(), y + 10f, paint)
+        for (i in 0 until 45) {
+            paint.color = if (i % 2 == 0) Color.argb(40, 255, 255, 240) else Color.argb(38, 86, 62, 30)
+            c.drawCircle(rng.nextFloat() * s, rng.nextFloat() * s, 2.2f + rng.nextFloat() * 2.4f, paint)
         }
         return bmp
     }
 
     /**
-     * Painted Banjo-style masonry brick texture with warm highlights and recessed mortar!
+     * Chunky Banjo-Tooie painted terracotta masonry bricks (64x64) with warm highlight tops & earthy mortar!
      */
-    private fun buildPaintedBricks(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun buildTerracottaBricks(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(132, 122, 145)) // mortar grout
+        c.drawColor(Color.rgb(120, 102, 88))
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val rows = 4
         val cols = 2
-        val rowH = size / rows.toFloat()
-        val colW = size / cols.toFloat()
-        val pad = 5f
+        val rh = s / rows.toFloat()
+        val cw = s / cols.toFloat()
+        val pad = 1.6f
         val rng = Random(303)
 
         for (r in 0 until rows) {
-            val offsetX = if (r % 2 == 1) colW * 0.5f else 0f
+            val ox = if (r % 2 == 1) cw * 0.5f else 0f
             for (col in -1..cols) {
-                val x = col * colW + offsetX + pad
-                val y = r * rowH + pad
-                val w = colW - pad * 2f
-                val h = rowH - pad * 2f
-                val v = 222 + rng.nextInt(-18, 22)
+                val x = col * cw + ox + pad
+                val y = r * rh + pad
+                val w = cw - pad * 2f
+                val h = rh - pad * 2f
+                val v = 225 + rng.nextInt(-22, 18)
                 paint.style = Paint.Style.FILL
                 paint.shader = LinearGradient(
                     x, y, x, y + h,
-                    Color.rgb((v + 18).coerceAtMost(255), (v + 14).coerceAtMost(255), (v + 10).coerceAtMost(255)),
-                    Color.rgb((v - 26).coerceAtLeast(120), (v - 30).coerceAtLeast(120), (v - 20).coerceAtLeast(120)),
+                    Color.rgb((v + 18).coerceAtMost(255), (v + 6).coerceAtMost(255), (v - 6).coerceAtMost(255)),
+                    Color.rgb((v - 34).coerceAtLeast(100), (v - 44).coerceAtLeast(90), (v - 48).coerceAtLeast(80)),
                     Shader.TileMode.CLAMP
                 )
-                c.drawRoundRect(x, y, x + w, y + h, 7f, 7f, paint)
+                c.drawRoundRect(x, y, x + w, y + h, 2.5f, 2.5f, paint)
                 paint.shader = null
-
-                // Top specular paint edge
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 2.5f
-                paint.color = Color.argb(95, 255, 255, 255)
-                c.drawLine(x + 8f, y + 4f, x + w - 8f, y + 4f, paint)
+                paint.strokeWidth = 1.1f
+                paint.color = Color.argb(110, 255, 245, 220)
+                c.drawLine(x + 2f, y + 1.5f, x + w - 2f, y + 1.5f, paint)
             }
         }
         return bmp
     }
 
     /**
-     * Playful Banjo/Rareware spotted toadstool bumper texture (for Pinball bumpers & Jungle mushrooms)!
+     * Playful Banjo spotted toadstool bumper texture (64x64).
      */
     private fun buildMushroomSpots(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(
-            0f, 0f, 0f, size.toFloat(),
-            Color.rgb(255, 248, 240),
-            Color.rgb(198, 178, 185),
+            0f, 0f, 0f, s.toFloat(),
+            Color.rgb(255, 246, 232),
+            Color.rgb(206, 178, 168),
             Shader.TileMode.CLAMP
         )
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        c.drawRect(0f, 0f, s.toFloat(), s.toFloat(), paint)
         paint.shader = null
-
         val spots = listOf(
-            Triple(44f, 52f, 24f), Triple(132f, 44f, 28f), Triple(216f, 66f, 22f),
-            Triple(86f, 134f, 30f), Triple(184f, 146f, 26f),
-            Triple(38f, 206f, 24f), Triple(138f, 214f, 25f), Triple(224f, 210f, 20f)
+            Triple(12f, 14f, 6.5f), Triple(34f, 12f, 7.5f), Triple(54f, 18f, 6f),
+            Triple(22f, 34f, 8f), Triple(46f, 38f, 7f),
+            Triple(11f, 52f, 6.5f), Triple(36f, 54f, 6.5f)
         )
         spots.forEach { (sx, sy, sr) ->
-            paint.color = Color.argb(72, 70, 28, 45)
-            c.drawCircle(sx + 2f, sy + 3f, sr + 2f, paint)
-            paint.color = Color.rgb(255, 252, 236)
+            paint.color = Color.argb(80, 75, 28, 22)
+            c.drawCircle(sx + 1f, sy + 1.2f, sr + 0.8f, paint)
+            paint.color = Color.rgb(255, 250, 232)
             c.drawCircle(sx, sy, sr, paint)
         }
         return bmp
     }
 
     /**
-     * Pebbled basketball leather texture with bold arcade rubber seams!
+     * Pebbled basketball leather with crisp dark rubber seams (64x64).
      */
     private fun buildBasketballLeather(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(245, 235, 225))
+        c.drawColor(Color.rgb(245, 232, 215))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val rng = Random(23)
-
-        // Subtle pebble grain dots
-        for (i in 0 until 420) {
-            paint.color = if (i % 2 == 0) Color.argb(40, 110, 50, 15) else Color.argb(36, 255, 245, 225)
-            c.drawCircle(rng.nextFloat() * size, rng.nextFloat() * size, 2.2f, paint)
+        for (i in 0 until 130) {
+            paint.color = if (i % 2 == 0) Color.argb(46, 120, 52, 16) else Color.argb(40, 255, 245, 222)
+            c.drawCircle(rng.nextFloat() * s, rng.nextFloat() * s, 1.3f, paint)
         }
-
-        // Crisp dark basketball ribs
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 8f
-        paint.color = Color.rgb(42, 30, 26)
-        c.drawLine(0f, size * 0.5f, size.toFloat(), size * 0.5f, paint)
-        c.drawLine(size * 0.5f, 0f, size * 0.5f, size.toFloat(), paint)
-        c.drawCircle(size * 0.12f, size * 0.5f, size * 0.32f, paint)
-        c.drawCircle(size * 0.88f, size * 0.5f, size * 0.32f, paint)
+        paint.strokeWidth = 2.6f
+        paint.color = Color.rgb(38, 24, 18)
+        c.drawLine(0f, s * 0.5f, s.toFloat(), s * 0.5f, paint)
+        c.drawLine(s * 0.5f, 0f, s * 0.5f, s.toFloat(), paint)
+        c.drawCircle(s * 0.12f, s * 0.5f, s * 0.32f, paint)
+        c.drawCircle(s * 0.88f, s * 0.5f, s * 0.32f, paint)
         return bmp
     }
 
     /**
-     * Festive carnival stripes for Shooting Gallery booths, Skee-Ball arches, and Prize Counter!
+     * Festive Witchyworld / Carnival painted red-cream awning stripes (64x64).
      */
     private fun buildCarnivalStripes(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val stripes = 8
-        val sw = size / stripes.toFloat()
-        for (i in 0 until stripes) {
-            paint.color = if (i % 2 == 0) Color.rgb(255, 252, 242) else Color.rgb(188, 174, 198)
-            c.drawRect(i * sw, 0f, (i + 1) * sw, size.toFloat(), paint)
+        val sw = s / 8f
+        for (i in 0 until 8) {
+            paint.color = if (i % 2 == 0) Color.rgb(255, 248, 232) else Color.rgb(186, 152, 146)
+            c.drawRect(i * sw, 0f, (i + 1) * sw, s.toFloat(), paint)
         }
-        // Subtle painted trim band along top/bottom
-        paint.color = Color.argb(70, 255, 228, 130)
-        c.drawRect(0f, 0f, size.toFloat(), 14f, paint)
-        c.drawRect(0f, size - 14f, size.toFloat(), size.toFloat(), paint)
+        paint.color = Color.argb(95, 255, 218, 108)
+        c.drawRect(0f, 0f, s.toFloat(), 4f, paint)
+        c.drawRect(0f, s - 4f, s.toFloat(), s.toFloat(), paint)
         return bmp
     }
 
     /**
-     * Deep N64 cosmic nebula & cartoon 4-point starfield for Astro-Dome & Space cabinets!
+     * Storybook Twilight Starfield for Astro-Dome & Space cabinets (64x64).
      */
     private fun buildStarfield(): Bitmap {
-        val size = 256
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(
-            0f, 0f, size.toFloat(), size.toFloat(),
-            Color.rgb(165, 170, 220),
-            Color.rgb(120, 145, 210),
+            0f, 0f, s.toFloat(), s.toFloat(),
+            Color.rgb(156, 178, 224),
+            Color.rgb(112, 138, 204),
             Shader.TileMode.CLAMP
         )
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        c.drawRect(0f, 0f, s.toFloat(), s.toFloat(), paint)
         paint.shader = null
-
         val rng = Random(6400)
-        // Soft nebula clouds
-        for (i in 0 until 6) {
-            val cx = rng.nextFloat() * size
-            val cy = rng.nextFloat() * size
-            val r = 45f + rng.nextFloat() * 55f
-            paint.shader = RadialGradient(
-                cx, cy, r,
-                if (i % 2 == 0) Color.argb(85, 255, 130, 235) else Color.argb(85, 95, 240, 255),
-                Color.TRANSPARENT,
-                Shader.TileMode.CLAMP
-            )
-            c.drawCircle(cx, cy, r, paint)
-        }
-        paint.shader = null
-
-        // Crisp twinkling stars
-        for (i in 0 until 44) {
-            val sx = rng.nextFloat() * size
-            val sy = rng.nextFloat() * size
-            val sr = 1.6f + rng.nextFloat() * 3.8f
-            paint.color = when (i % 3) {
-                0 -> Color.rgb(255, 255, 255)
-                1 -> Color.rgb(255, 242, 165)
-                else -> Color.rgb(160, 248, 255)
-            }
-            c.drawCircle(sx, sy, sr * 0.55f, paint)
-            if (sr > 3.6f) {
-                paint.strokeWidth = 1.6f
-                c.drawLine(sx - sr * 2f, sy, sx + sr * 2f, sy, paint)
-                c.drawLine(sx, sy - sr * 2f, sx, sy + sr * 2f, paint)
-            }
+        for (i in 0 until 24) {
+            paint.color = if (i % 2 == 0) Color.rgb(255, 252, 220) else Color.rgb(185, 242, 255)
+            c.drawCircle(rng.nextFloat() * s, rng.nextFloat() * s, 1.1f + rng.nextFloat() * 1.4f, paint)
         }
         return bmp
     }
 
     /**
-     * Soft radial-gradient grounded contact drop shadow disc (Banjo/Conker blob shadow!).
+     * Soft grounded warm-umber contact shadow disc (64x64, Banjo/Conker blob shadow!).
      */
     private fun buildShadowBlob(): Bitmap {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = RadialGradient(
-            size * 0.5f, size * 0.5f, size * 0.48f,
+            s * 0.5f, s * 0.5f, s * 0.48f,
             intArrayOf(
-                Color.argb(235, 14, 6, 30),
-                Color.argb(170, 18, 8, 36),
-                Color.argb(55, 22, 10, 42),
-                Color.argb(0, 22, 10, 42)
+                Color.argb(232, 28, 16, 10),
+                Color.argb(165, 34, 20, 12),
+                Color.argb(55, 38, 22, 14),
+                Color.argb(0, 38, 22, 14)
             ),
             floatArrayOf(0f, 0.45f, 0.78f, 1f),
             Shader.TileMode.CLAMP
         )
-        c.drawCircle(size * 0.5f, size * 0.5f, size * 0.48f, paint)
+        c.drawCircle(s * 0.5f, s * 0.5f, s * 0.48f, paint)
         return bmp
     }
 
     /**
-     * Soft tactile velvet & plush fabric texture for Clink, plushies, and characters!
+     * Cozy velvet/fur brushstroke texture for Clink, bears, foxes, and plushies (64x64).
      */
     private fun buildVelvetPlush(): Bitmap {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(235, 230, 242))
+        c.drawColor(Color.rgb(236, 226, 214))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val rng = Random(991)
-        for (i in 0 until 520) {
-            paint.color = if (i % 2 == 0) Color.argb(34, 255, 255, 255) else Color.argb(36, 65, 38, 95)
-            val x = rng.nextFloat() * size
-            val y = rng.nextFloat() * size
-            val angle = rng.nextFloat() * (PI * 2.0).toFloat()
-            c.drawLine(x, y, x + cos(angle) * 5f, y + sin(angle) * 5f, paint)
+        for (i in 0 until 150) {
+            paint.color = if (i % 2 == 0) Color.argb(44, 255, 252, 240) else Color.argb(44, 88, 52, 34)
+            val x = rng.nextFloat() * s
+            val y = rng.nextFloat() * s
+            val a = rng.nextFloat() * (PI * 2.0).toFloat()
+            c.drawLine(x, y, x + cos(a) * 4f, y + sin(a) * 4f, paint)
         }
+        return bmp
+    }
+
+    /**
+     * Authentic Banjo-Kazooie Spiral Mountain painted emerald grass with clover tufts & warm sunlit blades (64x64).
+     */
+    private fun buildSpiralMountainGrass(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(174, 218, 128))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(199806)
+        // Soft earthy moss patches
+        for (i in 0 until 18) {
+            paint.color = if (i % 2 == 0) Color.argb(60, 232, 250, 146) else Color.argb(56, 78, 134, 58)
+            c.drawCircle(rng.nextFloat() * s, rng.nextFloat() * s, 4f + rng.nextFloat() * 7f, paint)
+        }
+        // Chunky hand-painted grass tufts & sunny yellow meadow speckles
+        paint.strokeWidth = 1.6f
+        for (i in 0 until 54) {
+            val gx = rng.nextFloat() * s
+            val gy = rng.nextFloat() * s
+            paint.color = if (i % 3 == 0) Color.argb(120, 248, 255, 170) else Color.argb(105, 58, 114, 46)
+            c.drawLine(gx, gy, gx + rng.nextFloat() * 3f - 1.5f, gy - 4.5f, paint)
+        }
+        for (i in 0 until 6) {
+            paint.color = Color.argb(180, 255, 238, 118)
+            c.drawCircle(rng.nextFloat() * s, rng.nextFloat() * s, 1.8f, paint)
+        }
+        return bmp
+    }
+
+    /**
+     * Banjo-Tooie / Spiral Mountain rounded mossy cobblestones with warm amber highlights (64x64).
+     */
+    private fun buildMossyCobble(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(92, 114, 78)) // mossy crevice grout
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(2000)
+        for (row in 0 until 4) {
+            val ox = if (row % 2 == 1) 8f else 0f
+            for (col in -1..4) {
+                val x = col * 16f + ox + 1.5f
+                val y = row * 16f + 1.5f
+                val shade = 200 + rng.nextInt(-24, 24)
+                paint.style = Paint.Style.FILL
+                paint.shader = RadialGradient(
+                    x + 5f, y + 4f, 10f,
+                    Color.rgb((shade + 22).coerceAtMost(255), (shade + 18).coerceAtMost(255), (shade + 8).coerceAtMost(255)),
+                    Color.rgb((shade - 36).coerceAtLeast(90), (shade - 38).coerceAtLeast(90), (shade - 42).coerceAtLeast(86)),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawRoundRect(x, y, x + 13f, y + 13f, 5f, 5f, paint)
+                paint.shader = null
+            }
+        }
+        return bmp
+    }
+
+    /**
+     * Rareware Golden Honeycomb Hexagonal Brass Relief (64x64).
+     */
+    private fun buildHoneycombBrass(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(250, 224, 150))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val r = 9f
+        val dx = 16f
+        val dy = 14f
+        for (row in -1..5) {
+            for (col in -1..4) {
+                val cx = col * dx + if (row % 2 == 1) dx * 0.5f else 0f
+                val cy = row * dy
+                val hex = Path().apply {
+                    for (k in 0..5) {
+                        val a = (k * 60.0 + 30.0) * PI / 180.0
+                        val px = cx + cos(a).toFloat() * (r - 1.4f)
+                        val py = cy + sin(a).toFloat() * (r - 1.4f)
+                        if (k == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+                paint.style = Paint.Style.FILL
+                paint.color = Color.rgb(218, 174, 82)
+                c.drawPath(hex, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.6f
+                paint.color = Color.rgb(255, 245, 198)
+                c.drawPath(hex, paint)
+            }
+        }
+        return bmp
+    }
+
+    /**
+     * Painted Rareware sunlit sky with puffy storybook cumulus clouds (64x64).
+     */
+    private fun buildSkyClouds(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(
+            0f, 0f, 0f, s.toFloat(),
+            Color.rgb(198, 228, 255),
+            Color.rgb(255, 246, 222),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, s.toFloat(), s.toFloat(), paint)
+        paint.shader = null
+
+        val clouds = listOf(
+            Triple(14f, 24f, 10f), Triple(22f, 22f, 12f), Triple(31f, 25f, 9f),
+            Triple(48f, 38f, 11f), Triple(56f, 36f, 9f), Triple(8f, 44f, 8f)
+        )
+        clouds.forEach { (cx, cy, cr) ->
+            paint.shader = RadialGradient(
+                cx, cy - cr * 0.25f, cr,
+                Color.argb(235, 255, 254, 248),
+                Color.argb(0, 255, 250, 238),
+                Shader.TileMode.CLAMP
+            )
+            c.drawCircle(cx, cy, cr, paint)
+        }
+        return bmp
+    }
+
+    /**
+     * Shimmering Rareware Treasure Trove Cove turquoise water caustics (64x64).
+     */
+    private fun buildWaterRipples(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(138, 222, 238))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f
+        }
+        val rng = Random(808)
+        for (i in 0 until 16) {
+            val x = rng.nextFloat() * s
+            val y = rng.nextFloat() * s
+            val rx = 6f + rng.nextFloat() * 8f
+            paint.color = if (i % 2 == 0) Color.argb(135, 255, 255, 248) else Color.argb(95, 58, 152, 185)
+            c.drawOval(x - rx, y - rx * 0.45f, x + rx, y + rx * 0.45f, paint)
+        }
+        return bmp
+    }
+
+    /**
+     * Conker's Bad Fur Day spherical environment reflection map (MatCap, 64x64):
+     * Bright sunny sky dome upper half, golden afternoon horizon ring, warm mahogany floor bounce!
+     */
+    private fun buildRarewareMatCap(): Bitmap {
+        val s = 64
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(s * s)
+        val half = (s - 1) * 0.5f
+        for (y in 0 until s) {
+            val ny = -(y - half) / half // +1 at top, -1 at bottom
+            for (x in 0 until s) {
+                val nx = (x - half) / half
+                val r2 = nx * nx + ny * ny
+                val nz = sqrt((1f - r2).coerceAtLeast(0f))
+
+                // Warm sky-to-horizon-to-timber spherical reflection
+                val skyT = ((ny + 0.15f) / 1.15f).coerceIn(0f, 1f)
+                var r = (0.48f * (1f - skyT) + 0.42f * skyT)
+                var g = (0.28f * (1f - skyT) + 0.78f * skyT)
+                var b = (0.16f * (1f - skyT) + 1.00f * skyT)
+
+                // Golden horizon sunlight band right around ny ≈ 0.05..0.32
+                val horizonBand = (1f - kotlin.math.abs(ny - 0.16f) * 3.8f).coerceIn(0f, 1f)
+                r += horizonBand * 0.58f
+                g += horizonBand * 0.44f
+                b += horizonBand * 0.12f
+
+                // Crisp upper-right sun disc glare (Banjo/Conker gleaming gold glint!)
+                val sunDx = nx - 0.34f
+                val sunDy = ny - 0.46f
+                val sunSpot = (1f - sqrt(sunDx * sunDx + sunDy * sunDy) * 3.1f).coerceIn(0f, 1f)
+                val sunGlare = sunSpot * sunSpot * sunSpot
+                r += sunGlare * 0.85f
+                g += sunGlare * 0.80f
+                b += sunGlare * 0.62f
+
+                // Subtle rim sheen near silhouette edge
+                val edge = (1f - nz).coerceIn(0f, 1f)
+                r += edge * edge * 0.24f
+                g += edge * edge * 0.19f
+                b += edge * edge * 0.08f
+
+                pixels[y * s + x] = Color.rgb(
+                    (r.coerceIn(0f, 1f) * 255f).toInt(),
+                    (g.coerceIn(0f, 1f) * 255f).toInt(),
+                    (b.coerceIn(0f, 1f) * 255f).toInt()
+                )
+            }
+        }
+        bmp.setPixels(pixels, 0, s, 0, 0, s, s)
         return bmp
     }
 }

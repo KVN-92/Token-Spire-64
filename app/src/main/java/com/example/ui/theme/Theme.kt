@@ -9,36 +9,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val TokenSpireColorScheme = darkColorScheme(
-    primary = MascotBerryMagenta,
+    primary = KazooieCrimson,
     onPrimary = Color.White,
     primaryContainer = MascotBerryDark,
-    onPrimaryContainer = WarmPaperCream,
-    secondary = KazooElectricCyan,
-    onSecondary = N64NightIndigo,
+    onPrimaryContainer = CarnivalCream,
+    secondary = BanjoCobalt,
+    onSecondary = CartoonInkOutline,
     secondaryContainer = KazooCyanDark,
-    onSecondaryContainer = WarmPaperCream,
+    onSecondaryContainer = CarnivalCream,
     tertiary = CollectibleTokenGold,
-    onTertiary = N64NightIndigo,
+    onTertiary = CartoonInkOutline,
     tertiaryContainer = CollectibleGoldDark,
-    onTertiaryContainer = WarmPaperCream,
-    background = N64NightIndigo,
-    onBackground = WarmPaperCream,
-    surface = N64CabinetPlum,
-    onSurface = WarmPaperCream,
-    surfaceVariant = N64ShelfViolet,
+    onTertiaryContainer = CarnivalCream,
+    background = StorybookMahogany,
+    onBackground = CarnivalCream,
+    surface = CarvedHoneyOak,
+    onSurface = CarnivalCream,
+    surfaceVariant = WarmTimberTrim,
     onSurfaceVariant = MutedLavenderText,
-    surfaceContainer = N64ShelfViolet,
-    surfaceContainerHigh = N64HighCardPurple,
+    surfaceContainer = WarmTimberTrim,
+    surfaceContainerHigh = RichWalnutPanel,
     error = ChompingBombRed,
     onError = Color.White
 )
 
 val TokenSpireShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable

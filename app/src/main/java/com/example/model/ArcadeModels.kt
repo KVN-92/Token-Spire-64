@@ -1,5 +1,6 @@
 package com.example.model
 
+import com.example.audio.VoiceSpeaker
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
@@ -101,10 +102,68 @@ enum class ArcadeGameType(
         shortCode = "CSH",
         controlsHint = "Tap left/center/right drop chutes to rain 3D quarters onto the sliding shelf and shove Golden Tickets off the edge!",
         cabinetQuip = "Just ONE more coin and the whole golden cliff collapses! Famous last words of every mall tourist!"
+    ),
+    ARCADE_HOPPER(
+        title = "Arcade Hopper 64",
+        eraBadge = "2018 Crossy-Walk 64",
+        shortCode = "HOP",
+        controlsHint = "Tap UP or swipe LEFT/RIGHT to hop Clink across speeding 3D toy cars & rolling logs while grabbing Golden Tickets!",
+        cabinetQuip = "Look both ways before you hop, coin-sack! Those bumper karts have zero brakes and big googly grins!"
+    ),
+    FRUIT_SLICE(
+        title = "Juicy Fruit-Slice 64",
+        eraBadge = "2015 Blade-Juice 64",
+        shortCode = "FRT",
+        controlsHint = "Swipe across 3D airborne melons, bananas & golden honeycombs to chain combos—never slice hissing fizz-bombs!",
+        cabinetQuip = "Fresh Spiral Mountain fruit flying overhead! Slice three in one swish for a JUICY combo splash!"
+    ),
+    PLINKO_DROP(
+        title = "Plinko-Drop Cascade",
+        eraBadge = "2019 Peg-Jackpot 64",
+        shortCode = "PLK",
+        controlsHint = "Slide the top brass chute and tap DROP to bounce 3D gold pucks through wooden pegs into jackpot buckets!",
+        cabinetQuip = "Plink-plonk-CLANG! Watch gravity and pure peg-board physics decide your ticket destiny, pal!"
+    ),
+    RING_TOSS(
+        title = "Carnival Ring-Toss 64",
+        eraBadge = "2014 Midway-Toss 64",
+        shortCode = "RNG",
+        controlsHint = "Swipe UP to arc 3D brass rings over wobbling carnival pegs & moving golden bottles—speed controls throw distance!",
+        cabinetQuip = "Step right up! Soft tosses land front row, crisp flicks hit the 300-point golden bottles in back!"
+    ),
+    KEY_MASTER(
+        title = "Key-Master Unlock",
+        eraBadge = "2017 Prize-Lock 64",
+        shortCode = "KEY",
+        controlsHint = "Tap LOCK X to stop the horizontal key carriage, then tap LOCK Y right on a glowing golden prize keyhole!",
+        cabinetQuip = "Totally fair brass keyholes—just line up X, line up Y, and pop open those top-shelf jackpot vaults!"
+    ),
+    ARCADE_FISHING(
+        title = "Reel-Em-In Fishing 64",
+        eraBadge = "2020 Pond-Reel 64",
+        shortCode = "FSH",
+        controlsHint = "Tap CAST into the shimmering 3D pond, then PRESS & HOLD REEL when a fish bites—watch the tension gauge!",
+        cabinetQuip = "Grab yer rod! Hold to reel when the bobber dips, ease off when the golden lunker thrashes!"
+    ),
+    LASER_DODGE(
+        title = "Laser-Vault Dodge",
+        eraBadge = "2021 Heist-Vault 64",
+        shortCode = "LSR",
+        controlsHint = "Drag Clink around the 3D treasure vault! Weave past sweeping golden-red laser beams to snatch floating Jiggies!",
+        cabinetQuip = "Welcome to the VIP Vault! Touch a laser and you lose your streak—weave smooth for massive Jiggy points!"
     );
 
     val isModernCabinet: Boolean
-        get() = this == TOWER_STACKER || this == CYCLONE_STOPPER || this == COIN_PUSHER
+        get() = this == TOWER_STACKER ||
+            this == CYCLONE_STOPPER ||
+            this == COIN_PUSHER ||
+            this == ARCADE_HOPPER ||
+            this == FRUIT_SLICE ||
+            this == PLINKO_DROP ||
+            this == RING_TOSS ||
+            this == KEY_MASTER ||
+            this == ARCADE_FISHING ||
+            this == LASER_DODGE
 }
 
 enum class EliteWarden(
@@ -112,35 +171,45 @@ enum class EliteWarden(
     val titleTag: String,
     val sabotageName: String,
     val introQuip: String,
-    val defeatQuip: String
+    val sabotageQuip: String,
+    val defeatQuip: String,
+    val voiceSpeaker: VoiceSpeaker
 ) {
     BARON_VON_FLIPPER(
         wardenName = "Baron Von Flipper",
         titleTag = "Monocled Spring-Bumper Aristocrat",
         sabotageName = "MONOCLE STATIC BURST",
         introQuip = "Hmph! A peasant with a velvet coin purse?! Guards, scramble his CRT controls!",
-        defeatQuip = "My precious monocle! Take one of my Rare Charms and get out of my VIP lounge!"
+        sabotageQuip = "Observe my gilded monocle beam! Try scoring through THAT posh static!",
+        defeatQuip = "My precious monocle! Take one of my Rare Charms and get out of my VIP lounge!",
+        voiceSpeaker = VoiceSpeaker.WARDEN_FLIPPER
     ),
     SIR_QUACKS_A_LOT(
         wardenName = "Sir Quacks-a-Lot",
         titleTag = "Tin-Plated Carnival Duck Knight",
         sabotageName = "ARMORED TIN WAVE",
         introQuip = "QUACK-HALT! None shall pass my shooting gallery without eating double-plated tin!",
-        defeatQuip = "Bawk—I mean QUACK! Fine, pick a Rare Relic from my feathered hoard!"
+        sabotageQuip = "RAISE THE TIN SHIELDS! Let's see how you like extra-bouncy armor, knave!",
+        defeatQuip = "Bawk—I mean QUACK! Fine, pick a Rare Relic from my feathered hoard!",
+        voiceSpeaker = VoiceSpeaker.WARDEN_QUACKS
     ),
     PUCK_ZILLA_64(
         wardenName = "Puck-zilla 64",
         titleTag = "Bully Hockey-Puck Bouncer",
         sabotageName = "TURBO ICE OVERCLOCK",
         introQuip = "Oi! Shrink-wrap yer thumbs, twerp—I'm cranking this cabinet to OVERDRIVE!",
-        defeatQuip = "Oof, right in the vulcanized rubber! Go on, snag a Rare Relic, champ!"
+        sabotageQuip = "CRANK THE DIAL TO 64! Too fast for ya, velvet-pouch?!",
+        defeatQuip = "Oof, right in the vulcanized rubber! Go on, snag a Rare Relic, champ!",
+        voiceSpeaker = VoiceSpeaker.WARDEN_PUCKZILLA
     ),
     CAPTAIN_SLAM_DUNK(
         wardenName = "Captain Slam-Dunk",
         titleTag = "High-Top Swish Showboat",
         sabotageName = "REVERSE-JAM MIRROR",
         introQuip = "BOOM-SHAKALAKA! Let's see you score when I flip your joystick upside down!",
-        defeatQuip = "Ankles officially broken! Respect, kid—draft a Rare Relic off the trophy rack!"
+        sabotageQuip = "CROSSOVER MIRROR JAM! Left is right and right is left, rookie!",
+        defeatQuip = "Ankles officially broken! Respect, kid—draft a Rare Relic off the trophy rack!",
+        voiceSpeaker = VoiceSpeaker.WARDEN_SLAMDUNK
     )
 }
 
@@ -192,31 +261,35 @@ enum class BossMascotType(
     val phaseGames: List<ArcadeGameType>,
     val introRhyme: String,
     val phaseMorphTaunt: String,
-    val defeatCry: String
+    val defeatCry: String,
+    val voiceSpeaker: VoiceSpeaker
 ) {
     KING_BUMPER_BELLY(
         bossName = "King Bumper-Belly",
         titleTag = "Pompous Pinball-Jukebox Monarch",
-        phaseGames = listOf(ArcadeGameType.PINBALL_TABLE, ArcadeGameType.BRICK_BREAKER, ArcadeGameType.BASKETBALL_HOOPS),
+        phaseGames = listOf(ArcadeGameType.PINBALL_TABLE, ArcadeGameType.PLINKO_DROP, ArcadeGameType.BASKETBALL_HOOPS),
         introRhyme = "BWAH-HAH! Marvelous! Another skint tourist! Let's bounce your quarters across THREE cabinets!",
         phaseMorphTaunt = "OI, MY ROYAL CHROME! Right, eat static—let's see how your thumbs fancy THIS game!",
-        defeatCry = "Bollocks to my springs! Dethroned by a talking coin purse—wah-buh-oooh!"
+        defeatCry = "Bollocks to my springs! Dethroned by a talking coin purse—wah-buh-oooh!",
+        voiceSpeaker = VoiceSpeaker.BOSS_BUMPER_BELLY
     ),
     LORD_GRABBY_PAWS(
         bossName = "Lord Grabby-Paws",
         titleTag = "The Great Mighty Gumball Tenor",
-        phaseGames = listOf(ArcadeGameType.CLAW_MACHINE, ArcadeGameType.SHOOTING_GALLERY, ArcadeGameType.COIN_PUSHER),
+        phaseGames = listOf(ArcadeGameType.CLAW_MACHINE, ArcadeGameType.FRUIT_SLICE, ArcadeGameType.COIN_PUSHER),
         introRhyme = "MI-MI-MIII! I am the Great Mighty Gumball Crane, and I'm going to throw decoy bombs at your brain!",
         phaseMorphTaunt = "HOW UTTERLY RUDE! Flip the controller wires and cue the next act, maestro!",
-        defeatCry = "Flushed down the prize chute! My agent promised me a Banjo-Threeie cameo...!"
+        defeatCry = "Flushed down the prize chute! My agent promised me a Banjo-Threeie cameo...!",
+        voiceSpeaker = VoiceSpeaker.BOSS_GRABBY_PAWS
     ),
     MADAM_GLITCHELDA_MECHA(
         bossName = "Glitchelda's Mecha-CRT",
         titleTag = "Rhyming Witch-Bot of Dubious Framerates",
-        phaseGames = listOf(ArcadeGameType.SPACE_INVADER, ArcadeGameType.TOWER_STACKER, ArcadeGameType.CYCLONE_STOPPER),
+        phaseGames = listOf(ArcadeGameType.SPACE_INVADER, ArcadeGameType.LASER_DODGE, ArcadeGameType.CYCLONE_STOPPER),
         introRhyme = "Three screens of doom, reversed controls, and static in your eyes / Kiss every shiny quarter in that Cheeky Pouch goodbye!",
         phaseMorphTaunt = "DRAT YOUR SYNERGIES! Channel-surf into OVERDRIVE—try surviving THIS cartridge!",
-        defeatCry = "NOOO! My CRT's cracked, my rhymes are flat—I'm trading this mall for a quiet flat!"
+        defeatCry = "NOOO! My CRT's cracked, my rhymes are flat—I'm trading this mall for a quiet flat!",
+        voiceSpeaker = VoiceSpeaker.GLITCHELDA
     )
 }
 
@@ -307,7 +380,16 @@ data class MysteryEventDef(
     val npcName: String,
     val isAnimalNpc: Boolean,
     val chatter: String,
-    val choices: List<MysteryChoice>
+    val choices: List<MysteryChoice>,
+    val speaker: VoiceSpeaker = if (isAnimalNpc) VoiceSpeaker.BADGER_RIVAL else VoiceSpeaker.TALKING_PROP
+)
+
+data class FriendlyNpcCheer(
+    val npcName: String,
+    val roleTag: String,
+    val speaker: VoiceSpeaker,
+    val mapQuip: String,
+    val winCheer: String
 )
 
 data class ComputedSynergyModifiers(
@@ -615,6 +697,44 @@ object ArcadeCatalog {
         VipPerkDef("vip_jackpot_boost", "Golden Dispenser Gear", 6, "Permanently increases all Ticket Strip payouts by +20%!")
     )
 
+    val friendlyNpcCheers: List<FriendlyNpcCheer> = listOf(
+        FriendlyNpcCheer(
+            npcName = "Barnaby Bear",
+            roleTag = "Overalls Arcade Mechanic",
+            speaker = VoiceSpeaker.BARNABY_BEAR,
+            mapQuip = "Guh-huh! Tightened the wood ramps for ya—soft pushes stop smooth, crisp flicks fly!",
+            winCheer = "Yee-haw! That cabinet's purring like a honey-oiled engine, partner!"
+        ),
+        FriendlyNpcCheer(
+            npcName = "Pip the Fox",
+            roleTag = "Roller-Skating Speedster",
+            speaker = VoiceSpeaker.PIP_FOX,
+            mapQuip = "Zoom-zoom! Hit those striped booths upstairs for shiny new lanyard charms!",
+            winCheer = "WHOA! Did you see that combo multiplier?! Fastest thumbs in the mall!"
+        ),
+        FriendlyNpcCheer(
+            npcName = "Toby the Toad",
+            roleTag = "Brass-Vest Janitor Frog",
+            speaker = VoiceSpeaker.TOBY_TOAD,
+            mapQuip = "Ribbit! Swept all the stray tickets right into the bonus lanes for ya, pal!",
+            winCheer = "Croak-tastic! Look at that mountain of golden tickets pouring out!"
+        ),
+        FriendlyNpcCheer(
+            npcName = "Mimi the Owl",
+            roleTag = "Plushie Prize Curator",
+            speaker = VoiceSpeaker.MIMI_OWL,
+            mapQuip = "Hoo-hoo! Don't forget Gouda's Pizza Oven before facing the Zone Boss!",
+            winCheer = "Splendid form, darling! You've earned every single sparkling ticket!"
+        ),
+        FriendlyNpcCheer(
+            npcName = "Sparks the Fuse-Box",
+            roleTag = "Cheery Brass Helper",
+            speaker = VoiceSpeaker.SPARKS_FUSE,
+            mapQuip = "Bzz-zing! Watch out for spiky Elite booths—Wardens drop Rare Relics if you win!",
+            winCheer = "ZAP-HOORAY! My brass switches are glowing gold for that high score!"
+        )
+    )
+
     val mysteryEvents: List<MysteryEventDef> = listOf(
         MysteryEventDef(
             id = "badger_bet",
@@ -626,7 +746,73 @@ object ArcadeCatalog {
                 MysteryChoice("Take the Trick-Shot Bet", "Boing! Nailed the leaf—Radley hands over +95 Tickets!", deltaTickets = 95),
                 MysteryChoice("Trade 1 Quarter for His Pin", "Radley swaps his shiny lanyard relic for 1 Quarter!", deltaQuarters = -1, grantRandomRelic = true),
                 MysteryChoice("Snag a Free Soda & Leave", "Swiped a pocket consumable while he flexed!", grantRandomConsumable = true)
-            )
+            ),
+            speaker = VoiceSpeaker.BADGER_RIVAL
+        ),
+        MysteryEventDef(
+            id = "barnaby_workbench",
+            title = "Barnaby Bear's Honey Workbench",
+            npcName = "Barnaby the Arcade Bear",
+            isAnimalNpc = true,
+            chatter = "Guh-huh! Pull up a stool, pal! I've got honey-grease for your pins and spare quarters rattling in my overalls!",
+            choices = listOf(
+                MysteryChoice("Tune Up a Relic (+ Tier!)", "Barnaby's wrench sparks gold—one of your Relics upgrades to +!", upgradeRandomRelic = true),
+                MysteryChoice("Accept a Spare Quarter (+1 Q)", "Barnaby tosses you a gleaming honey-polished Gold Quarter!", deltaQuarters = 1),
+                MysteryChoice("Help Sweep Coin Return (+85 Tix)", "Clink scoops +85 lost tickets from behind the wooden cabinet!", deltaTickets = 85)
+            ),
+            speaker = VoiceSpeaker.BARNABY_BEAR
+        ),
+        MysteryEventDef(
+            id = "pip_roller_rally",
+            title = "Pip the Fox's Roller-Skate Relay",
+            npcName = "Pip the Roller-Skating Fox",
+            isAnimalNpc = true,
+            chatter = "Hey hey! Race me to the food-court railing and back! Winner gets my spare shiny lanyard charm—on the house!",
+            choices = listOf(
+                MysteryChoice("Skate & Claim Charm (Free Relic!)", "WHOOSH! Photo finish—Pip clips a shiny new Relic onto your lanyard!", grantRandomRelic = true),
+                MysteryChoice("Grab Her Turbo Slushie + 50 Tix", "Pip tosses you a pocket consumable and +50 bonus tickets!", deltaTickets = 50, grantRandomConsumable = true),
+                MysteryChoice("High-Five for Good Luck (+1 Q)", "Pip slides a lucky Gold Quarter into Clink's zipper!", deltaQuarters = 1)
+            ),
+            speaker = VoiceSpeaker.PIP_FOX
+        ),
+        MysteryEventDef(
+            id = "toby_toad_sweep",
+            title = "Toby Toad's Lost-and-Found Bucket",
+            npcName = "Toby the Token Toad",
+            isAnimalNpc = true,
+            chatter = "Ribbit! Folks keep dropping shiny stuff under the Skee-Ball lanes. Pick whatever catches yer eye, friend!",
+            choices = listOf(
+                MysteryChoice("Scoop the Ticket Mound (+105 Tix)", "Toby tips his brass bucket—+105 crisp tickets flutter into your pouch!", deltaTickets = 105),
+                MysteryChoice("Pick a Shiny Pin (-35 Tix)", "Found a genuine lanyard charm tucked beneath a mop!", deltaTickets = -35, grantRandomRelic = true),
+                MysteryChoice("Grab Lost Pocket Quarter (+1 Q)", "Toby polishes a gleaming Gold Quarter with his sleeve!", deltaQuarters = 1)
+            ),
+            speaker = VoiceSpeaker.TOBY_TOAD
+        ),
+        MysteryEventDef(
+            id = "mimi_owl_parlor",
+            title = "Mimi Owl's Cozy Plushie Parlor",
+            npcName = "Mimi the Plushie Owl",
+            isAnimalNpc = true,
+            chatter = "Hoo-hoo, welcome in from the noisy cabinets! Care for a spot of tea, a plush charm, or a gentle relic polish?",
+            choices = listOf(
+                MysteryChoice("Accept Mimi's Relic Polish (+)", "Hoo-hoo! One of your Relics sparkles into its upgraded + form!", upgradeRandomRelic = true),
+                MysteryChoice("Take a Pocket Treat & +65 Tix", "Mimi packs a pocket consumable and +65 golden tickets!", deltaTickets = 65, grantRandomConsumable = true),
+                MysteryChoice("Nap by the Lamp (+2 Quarters)", "So cozy! Clink wakes up refreshed with +2 Gold Quarters!", deltaQuarters = 2)
+            ),
+            speaker = VoiceSpeaker.MIMI_OWL
+        ),
+        MysteryEventDef(
+            id = "sparks_fuse_boost",
+            title = "Sparks' Friendly Overclock Booth",
+            npcName = "Sparks the Friendly Fuse-Box",
+            isAnimalNpc = false,
+            chatter = "Bzz-hello! My brass coils are tingling with bonus voltage! Want me to supercharge a pin or print free tickets?",
+            choices = listOf(
+                MysteryChoice("Overclock a Relic (+ Tier!)", "ZAP-DING! Sparks supercharges one of your Relics to +!", upgradeRandomRelic = true),
+                MysteryChoice("Print Bonus Strip (+95 Tix)", "Rrrrr-zip! Sparks prints a gleaming +95-ticket strip!", deltaTickets = 95),
+                MysteryChoice("Swap 30 Tix for Mystery Relic", "POP! Out bounces a brand-new lanyard charm!", deltaTickets = -30, grantRandomRelic = true)
+            ),
+            speaker = VoiceSpeaker.SPARKS_FUSE
         ),
         MysteryEventDef(
             id = "sneezing_soda",
@@ -638,7 +824,8 @@ object ArcadeCatalog {
                 MysteryChoice("Feed 30 Tickets", "Pop! Out rolls a shiny Relic capsule + a Slushie!", deltaTickets = -30, grantRandomRelic = true, grantRandomConsumable = true),
                 MysteryChoice("Hip-Check the Machine", "CLUNK! Out spill +75 loose Tickets (and a bruised hip: -1 Quarter)!", deltaTickets = 75, deltaQuarters = -1),
                 MysteryChoice("Pat Its Googly Eyes", "Purrs happily and spits out 1 shiny Gold Quarter!", deltaQuarters = 1)
-            )
+            ),
+            speaker = VoiceSpeaker.TALKING_PROP
         ),
         MysteryEventDef(
             id = "raccoon_trenchcoat",
@@ -650,7 +837,8 @@ object ArcadeCatalog {
                 MysteryChoice("Pay 45 Tickets to Overclock", "Sparks fly! One of your Relics upgrades to its + tier!", deltaTickets = -45, upgradeRandomRelic = true),
                 MysteryChoice("Buy Mystery Pin (1 Quarter)", "Traded 1 Quarter for an experimental googly charm!", deltaQuarters = -1, grantRandomRelic = true),
                 MysteryChoice("Pickpocket Lost Tickets", "Found +55 stray tickets under the tiki bench!", deltaTickets = 55)
-            )
+            ),
+            speaker = VoiceSpeaker.RACCOON_SHADY
         ),
         MysteryEventDef(
             id = "gossipy_trashcan",
@@ -662,7 +850,8 @@ object ArcadeCatalog {
                 MysteryChoice("Pocket Wadsworth (+90 Tix)", "'HEY! Watch the perforations, you greedy git!' (+90 Tickets!)", deltaTickets = 90),
                 MysteryChoice("Bribe Him (-1 Quarter)", "Wadsworth whistles and a shiny Relic hops onto your lanyard!", deltaQuarters = -1, grantRandomRelic = true),
                 MysteryChoice("Context-Sensitive Lightbulb", "BING! Pulled a Slow-Mo Slushie & +40 Tickets out of thin air!", deltaTickets = 40, grantRandomConsumable = true)
-            )
+            ),
+            speaker = VoiceSpeaker.TALKING_PROP
         )
     )
 

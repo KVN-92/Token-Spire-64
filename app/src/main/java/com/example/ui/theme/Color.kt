@@ -2,27 +2,40 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core N64 Rareware-Meets-90s-Mall-Arcade Semantic Tokens
-val N64NightIndigo = Color(0xFF120B29)
-val N64CabinetPlum = Color(0xFF1E143D)
-val N64ShelfViolet = Color(0xFF2E2059)
-val N64HighCardPurple = Color(0xFF3C2A73)
+// Warm Rareware Storybook (Banjo-Kazooie / Banjo-Tooie / Conker) Semantic Palette
+// Preserves legacy token names for seamless compatibility across all screens & mini-games.
+val StorybookMahogany = Color(0xFF281611)
+val CarvedHoneyOak = Color(0xFF422518)
+val WarmTimberTrim = Color(0xFF5C3522)
+val RichWalnutPanel = Color(0xFF6E412A)
+val CartoonInkOutline = Color(0xFF1A0D09)
 
-val MascotBerryMagenta = Color(0xFFFF3385)
-val MascotBerryDark = Color(0xFFB81458)
-val MascotBerryLight = Color(0xFFFF80B3)
+val N64NightIndigo = StorybookMahogany
+val N64CabinetPlum = CarvedHoneyOak
+val N64ShelfViolet = WarmTimberTrim
+val N64HighCardPurple = RichWalnutPanel
 
-val KazooElectricCyan = Color(0xFF00E5FF)
-val KazooCyanDark = Color(0xFF007B8A)
-val KazooCyanLight = Color(0xFF84F3FF)
+val KazooieCrimson = Color(0xFFE83A47)
+val MascotBerryMagenta = KazooieCrimson
+val MascotBerryDark = Color(0xFF9C1B28)
+val MascotBerryLight = Color(0xFFFF7A85)
 
-val CollectibleTokenGold = Color(0xFFFFD000)
-val CollectibleGoldDark = Color(0xFFB38600)
-val CollectibleGoldLight = Color(0xFFFFEA80)
+val BanjoCobalt = Color(0xFF27B3FF)
+val SunnySkyAzure = Color(0xFF55CCFF)
+val KazooElectricCyan = BanjoCobalt
+val KazooCyanDark = Color(0xFF146599)
+val KazooCyanLight = Color(0xFF9BE3FF)
 
-val JiggyVictoryGreen = Color(0xFF2EE66B)
-val ChompingBombRed = Color(0xFFFF4D3D)
-val TikiJungleOrange = Color(0xFFFF8C1A)
-val WitchGlitchLime = Color(0xFFA6FF00)
-val WarmPaperCream = Color(0xFFFFF8E7)
-val MutedLavenderText = Color(0xFFD2C7F0)
+val CollectibleTokenGold = Color(0xFFFFCC29)
+val CollectibleGoldDark = Color(0xFFB37A08)
+val CollectibleGoldLight = Color(0xFFFFEA8A)
+
+val SpiralEmerald = Color(0xFF39C968)
+val JiggyVictoryGreen = SpiralEmerald
+val ChompingBombRed = Color(0xFFFF4A3A)
+val TavernAmber = Color(0xFFFF9626)
+val TikiJungleOrange = TavernAmber
+val WitchGlitchLime = Color(0xFF9BE62E)
+val CarnivalCream = Color(0xFFFFF5DE)
+val WarmPaperCream = CarnivalCream
+val MutedLavenderText = Color(0xFFE8D3B8)

@@ -10,7 +10,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,18 +72,31 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.audio.N64SoundEngine
 import com.example.audio.VoiceSpeaker
+import com.example.ui.theme.BanjoCobalt
+import com.example.ui.theme.CarnivalCream
+import com.example.ui.theme.CartoonInkOutline
+import com.example.ui.theme.CarvedHoneyOak
 import com.example.ui.theme.ChompingBombRed
+import com.example.ui.theme.CollectibleGoldDark
 import com.example.ui.theme.CollectibleTokenGold
 import com.example.ui.theme.JiggyVictoryGreen
 import com.example.ui.theme.KazooElectricCyan
+import com.example.ui.theme.KazooieCrimson
 import com.example.ui.theme.MascotBerryMagenta
 import com.example.ui.theme.N64CabinetPlum
 import com.example.ui.theme.N64NightIndigo
 import com.example.ui.theme.N64ShelfViolet
+import com.example.ui.theme.RichWalnutPanel
+import com.example.ui.theme.SpiralEmerald
+import com.example.ui.theme.StorybookMahogany
+import com.example.ui.theme.SunnySkyAzure
+import com.example.ui.theme.TavernAmber
 import com.example.ui.theme.TikiJungleOrange
 import com.example.ui.theme.WarmPaperCream
+import com.example.ui.theme.WarmTimberTrim
 import com.example.ui.theme.WitchGlitchLime
 import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -98,8 +110,130 @@ enum class MenuSfxStyle {
 }
 
 /**
- * Tactile late-90s Rareware N64 glossy 3D-extruded arcade button with chunky bottom bevel,
- * animated specular top highlight, spring press bounce, haptic feedback, and N64 menu SFX!
+ * Animated Rareware Storybook Full-Screen Backdrop with warm golden sunbeams,
+ * drifting painted honeycomb medallions, cozy lantern motes, and stylized sky-to-timber gradient!
+ */
+@Composable
+fun RarewareStorybookBackdrop(
+    topColor: Color = Color(0xFF472518),
+    midColor: Color = StorybookMahogany,
+    bottomColor: Color = Color(0xFF1A0D09),
+    accentColor: Color = CollectibleTokenGold,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "storybook_bg")
+    val drift by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
+        label = "bg_drift"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(topColor, midColor, bottomColor)))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val sunCenter = Offset(w * 0.5f, h * 0.14f)
+            // Soft warm radial carnival spotlight
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                    center = sunCenter,
+                    radius = w * 0.85f
+                ),
+                radius = w * 0.85f,
+                center = sunCenter
+            )
+            // Rotating storybook sunburst rays
+            val rayCount = 12
+            val baseAngle = drift * 360f
+            for (i in 0 until rayCount) {
+                val a1 = ((baseAngle + i * (360f / rayCount)) * PI / 180.0).toFloat()
+                val a2 = ((baseAngle + i * (360f / rayCount) + 11f) * PI / 180.0).toFloat()
+                val rayLen = maxOf(w, h) * 1.1f
+                val path = Path().apply {
+                    moveTo(sunCenter.x, sunCenter.y)
+                    lineTo(sunCenter.x + cos(a1) * rayLen, sunCenter.y + sin(a1) * rayLen)
+                    lineTo(sunCenter.x + cos(a2) * rayLen, sunCenter.y + sin(a2) * rayLen)
+                    close()
+                }
+                drawPath(path, color = accentColor.copy(alpha = 0.045f))
+            }
+            // Slowly floating golden honeycomb hexagons & warm firefly lantern motes
+            for (i in 0 until 9) {
+                val xFrac = ((i * 0.19f + drift * (0.25f + (i % 3) * 0.08f)) % 1.12f) - 0.06f
+                val yFrac = ((i * 0.13f + 0.09f) % 0.92f) + sin(drift * 6.283f + i) * 0.025f
+                val cx = w * xFrac
+                val cy = h * yFrac
+                val r = 16f + (i % 4) * 9f
+                val hex = Path().apply {
+                    for (k in 0..5) {
+                        val ang = (k * 60f + drift * 90f * if (i % 2 == 0) 1f else -1f) * PI.toFloat() / 180f
+                        val px = cx + cos(ang) * r
+                        val py = cy + sin(ang) * r
+                        if (k == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+                drawPath(hex, color = accentColor.copy(alpha = 0.07f), style = Stroke(width = 2.4f))
+                drawCircle(
+                    color = CollectibleTokenGold.copy(alpha = 0.14f),
+                    radius = 3.5f + (i % 3),
+                    center = Offset(w * ((1f - xFrac).coerceIn(0f, 1f)), h * ((yFrac + 0.2f) % 1f))
+                )
+            }
+        }
+        content()
+    }
+}
+
+/**
+ * Scalloped red-and-cream 90s mall carnival awning trim for Shop & Food Court headers!
+ */
+@Composable
+fun CarnivalAwningTrim(
+    stripeColorA: Color = KazooieCrimson,
+    stripeColorB: Color = CarnivalCream,
+    heightDp: Dp = 18.dp,
+    modifier: Modifier = Modifier
+) {
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(heightDp)
+    ) {
+        val count = 12
+        val sw = size.width / count
+        for (i in 0 until count) {
+            val col = if (i % 2 == 0) stripeColorA else stripeColorB
+            val left = i * sw
+            drawRect(
+                color = col,
+                topLeft = Offset(left, 0f),
+                size = Size(sw + 0.8f, size.height * 0.62f)
+            )
+            drawCircle(
+                color = CartoonInkOutline,
+                radius = sw * 0.50f,
+                center = Offset(left + sw * 0.5f, size.height * 0.64f)
+            )
+            drawCircle(
+                color = col,
+                radius = sw * 0.45f,
+                center = Offset(left + sw * 0.5f, size.height * 0.60f)
+            )
+        }
+    }
+}
+
+/**
+ * Tactile Rareware N64 glossy 3D-extruded arcade toy button with bold cartoon ink outline,
+ * chunky bottom lip, specular top candy gleam, spring press bounce, haptics, and N64 SFX!
  */
 @Composable
 fun N64ArcadeButton(
@@ -109,7 +243,7 @@ fun N64ArcadeButton(
     borderColor: Color = CollectibleTokenGold,
     enabled: Boolean = true,
     sfxStyle: MenuSfxStyle = MenuSfxStyle.CONFIRM,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -117,15 +251,15 @@ fun N64ArcadeButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f),
+        targetValue = if (pressed && enabled) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 540f),
         label = "n64_btn_scale"
     )
-    val effectiveBase = if (enabled) containerColor else Color(0xFF3E3556)
+    val effectiveBase = if (enabled) containerColor else Color(0xFF56433A)
     val darkLip = Color(
-        red = effectiveBase.red * 0.45f,
-        green = effectiveBase.green * 0.45f,
-        blue = effectiveBase.blue * 0.45f,
+        red = effectiveBase.red * 0.42f,
+        green = effectiveBase.green * 0.42f,
+        blue = effectiveBase.blue * 0.42f,
         alpha = 1f
     )
     val lightTop = Color(
@@ -142,6 +276,9 @@ fun N64ArcadeButton(
                 scaleX = scale
                 scaleY = scale
             }
+            .clip(RoundedCornerShape(20.dp))
+            .background(CartoonInkOutline)
+            .padding(2.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(darkLip)
             .padding(bottom = if (pressed && enabled) 2.dp else 5.dp)
@@ -150,22 +287,21 @@ fun N64ArcadeButton(
                 Brush.verticalGradient(listOf(lightTop, effectiveBase, effectiveBase.copy(alpha = 0.92f)))
             )
             .border(
-                width = 2.5.dp,
+                width = 2.dp,
                 brush = Brush.verticalGradient(
                     listOf(
-                        if (enabled) borderColor else Color.White.copy(alpha = 0.22f),
+                        if (enabled) borderColor else Color.White.copy(alpha = 0.20f),
                         if (enabled) borderColor.copy(alpha = 0.55f) else Color.Transparent
                     )
                 ),
                 shape = RoundedCornerShape(16.dp)
             )
             .drawBehind {
-                // Glossy N64 arcade candy specular bar across upper third
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = if (enabled) 0.34f else 0.08f), Color.Transparent)
+                        listOf(Color.White.copy(alpha = if (enabled) 0.36f else 0.08f), Color.Transparent)
                     ),
-                    topLeft = Offset(size.width * 0.04f, size.height * 0.06f),
+                    topLeft = Offset(size.width * 0.04f, size.height * 0.07f),
                     size = Size(size.width * 0.92f, size.height * 0.38f),
                     cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
                 )
@@ -203,8 +339,8 @@ fun N64ArcadeButton(
 }
 
 /**
- * Animated 90s Mall Arcade Marquee Header Plaque with chasing golden incandescent bulbs,
- * vibrant gradient backing, and chunky N64 drop-shadow typography!
+ * Animated Rareware Carved-Timber & Brass Carnival Marquee Plaque with warm chasing
+ * incandescent bulbs, bold cartoon outline, and chunky drop-shadow title!
  */
 @Composable
 fun N64MarqueePlaque(
@@ -217,55 +353,67 @@ fun N64MarqueePlaque(
     val bulbPhase by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 6.283f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart),
         label = "bulb_chase"
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(CartoonInkOutline)
+            .padding(2.5.dp)
+            .clip(RoundedCornerShape(19.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF39196B), Color(0xFF221048), Color(0xFF42155C))
+                    listOf(Color(0xFF6B361F), CarvedHoneyOak, Color(0xFF5A2A1A))
                 )
             )
-            .border(3.dp, accentColor, RoundedCornerShape(20.dp))
+            .border(3.dp, accentColor, RoundedCornerShape(19.dp))
             .drawBehind {
-                // Diagonal neon sheen stripes
+                // Carved woodgrain & carnival sheen bands
+                for (g in 1..4) {
+                    val gy = size.height * (g * 0.20f)
+                    drawLine(
+                        color = CartoonInkOutline.copy(alpha = 0.16f),
+                        start = Offset(0f, gy),
+                        end = Offset(size.width, gy + (if (g % 2 == 0) 4f else -3f)),
+                        strokeWidth = 2.4f
+                    )
+                }
                 drawLine(
-                    color = accentColor.copy(alpha = 0.14f),
+                    color = accentColor.copy(alpha = 0.16f),
                     start = Offset(0f, size.height),
-                    end = Offset(size.width * 0.45f, 0f),
-                    strokeWidth = 34f
+                    end = Offset(size.width * 0.42f, 0f),
+                    strokeWidth = 36f
                 )
                 drawLine(
-                    color = KazooElectricCyan.copy(alpha = 0.12f),
-                    start = Offset(size.width * 0.55f, size.height),
+                    color = SunnySkyAzure.copy(alpha = 0.11f),
+                    start = Offset(size.width * 0.58f, size.height),
                     end = Offset(size.width, 0f),
-                    strokeWidth = 28f
+                    strokeWidth = 26f
                 )
-                // Animated chasing marquee light bulbs along top & bottom edges with warm halo glow!
-                val count = 11
+                // Animated chasing warm incandescent carnival bulbs
+                val count = 13
                 for (i in 0 until count) {
-                    val x = size.width * (0.06f + i * (0.88f / (count - 1)))
-                    val lit = sin(bulbPhase + i * 0.9f) > 0f
+                    val x = size.width * (0.05f + i * (0.90f / (count - 1)))
+                    val lit = sin(bulbPhase + i * 0.85f) > 0f
                     val col = if (lit) CollectibleTokenGold else accentColor.copy(alpha = 0.28f)
-                    val topPos = Offset(x, 7.dp.toPx())
-                    val botPos = Offset(x, size.height - 7.dp.toPx())
+                    val topPos = Offset(x, 6.5.dp.toPx())
+                    val botPos = Offset(x, size.height - 6.5.dp.toPx())
                     if (lit) {
-                        drawCircle(CollectibleTokenGold.copy(alpha = 0.28f), radius = 9.5f, center = topPos)
-                        drawCircle(CollectibleTokenGold.copy(alpha = 0.28f), radius = 9.5f, center = botPos)
+                        drawCircle(CollectibleTokenGold.copy(alpha = 0.30f), radius = 9.5f, center = topPos)
+                        drawCircle(CollectibleTokenGold.copy(alpha = 0.30f), radius = 9.5f, center = botPos)
                     }
-                    drawCircle(col, radius = if (lit) 4.4f else 3f, center = topPos)
-                    drawCircle(col, radius = if (lit) 4.4f else 3f, center = botPos)
+                    drawCircle(col, radius = if (lit) 4.4f else 2.8f, center = topPos)
+                    drawCircle(col, radius = if (lit) 4.4f else 2.8f, center = botPos)
                     if (lit) {
-                        drawCircle(Color.White.copy(alpha = 0.78f), radius = 1.8f, center = Offset(x - 1f, topPos.y - 1f))
-                        drawCircle(Color.White.copy(alpha = 0.78f), radius = 1.8f, center = Offset(x - 1f, botPos.y - 1f))
+                        drawCircle(Color.White.copy(alpha = 0.82f), radius = 1.8f, center = Offset(x - 1f, topPos.y - 1f))
+                        drawCircle(Color.White.copy(alpha = 0.82f), radius = 1.8f, center = Offset(x - 1f, botPos.y - 1f))
                     }
                 }
             }
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -274,8 +422,8 @@ fun N64MarqueePlaque(
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = N64NightIndigo,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = CartoonInkOutline,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.graphicsLayer {
                         translationX = 3f
@@ -284,7 +432,7 @@ fun N64MarqueePlaque(
                 )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = accentColor,
                     textAlign = TextAlign.Center
                 )
@@ -294,7 +442,7 @@ fun N64MarqueePlaque(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
-                    color = KazooElectricCyan,
+                    color = CarnivalCream,
                     textAlign = TextAlign.Center
                 )
             }
@@ -303,15 +451,17 @@ fun N64MarqueePlaque(
 }
 
 /**
- * Chunky beveled N64 panel with inner sheen, corner brass rivets, and rich plum-violet gradient
- * (replaces bland monochrome Material cards across menus!).
+ * Carved Honey-Oak Storybook Wooden Signboard Panel with bold ink outline,
+ * subtle horizontal painted woodgrain streaks, hammered brass corner rivets,
+ * and optional playful storybook tilt!
  */
 @Composable
 fun N64BeveledPanel(
     borderColor: Color = CollectibleTokenGold,
     shimmer: Boolean = false,
+    tiltDegrees: Float = 0f,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(14.dp),
+    contentPadding: PaddingValues = PaddingValues(12.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shimmerProgress = if (shimmer) {
@@ -329,49 +479,61 @@ fun N64BeveledPanel(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF0E0720))
-            .padding(bottom = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .graphicsLayer { rotationZ = tiltDegrees }
+            .clip(RoundedCornerShape(22.dp))
+            .background(CartoonInkOutline)
+            .padding(start = 2.dp, top = 2.dp, end = 2.dp, bottom = 5.dp)
+            .clip(RoundedCornerShape(19.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF331D5E), N64CabinetPlum, Color(0xFF170D33))
+                    listOf(RichWalnutPanel, CarvedHoneyOak, Color(0xFF311A10))
                 )
             )
-            .border(2.5.dp, borderColor, RoundedCornerShape(18.dp))
+            .border(2.5.dp, borderColor, RoundedCornerShape(19.dp))
             .drawBehind {
-                // Glossy top rim bevel + 4 brass rivets
+                // Warm painted woodgrain streaks
+                for (i in 1..4) {
+                    val y = size.height * (i * 0.21f)
+                    drawLine(
+                        color = CartoonInkOutline.copy(alpha = 0.14f),
+                        start = Offset(8f, y),
+                        end = Offset(size.width - 8f, y + if (i % 2 == 0) 3f else -3f),
+                        strokeWidth = 2.2f
+                    )
+                }
+                // Warm specular timber rim highlight
                 drawLine(
-                    color = Color.White.copy(alpha = if (shimmer) 0.36f else 0.24f),
+                    color = CarnivalCream.copy(alpha = if (shimmer) 0.36f else 0.22f),
                     start = Offset(14.dp.toPx(), 3.dp.toPx()),
                     end = Offset(size.width - 14.dp.toPx(), 3.dp.toPx()),
-                    strokeWidth = if (shimmer) 3.2f else 2.5f
+                    strokeWidth = if (shimmer) 3.4f else 2.6f
                 )
                 if (shimmer && shimmerProgress > -0.4f) {
                     val sweepX = size.width * shimmerProgress
                     drawLine(
-                        color = Color.White.copy(alpha = 0.14f),
+                        color = Color.White.copy(alpha = 0.15f),
                         start = Offset(sweepX - size.height * 0.45f, size.height),
                         end = Offset(sweepX + size.height * 0.45f, 0f),
                         strokeWidth = 54f
                     )
                     drawLine(
-                        color = borderColor.copy(alpha = 0.20f),
+                        color = borderColor.copy(alpha = 0.22f),
                         start = Offset(sweepX - size.height * 0.45f + 22f, size.height),
                         end = Offset(sweepX + size.height * 0.45f + 22f, 0f),
                         strokeWidth = 18f
                     )
                 }
-                val inset = 9.dp.toPx()
+                // 4 hammered brass rivets
+                val inset = 8.5.dp.toPx()
                 listOf(
                     Offset(inset, inset),
                     Offset(size.width - inset, inset),
                     Offset(inset, size.height - inset),
                     Offset(size.width - inset, size.height - inset)
                 ).forEach { pt ->
-                    drawCircle(Color(0xFF100720), radius = 4.0f, center = pt)
-                    drawCircle(borderColor.copy(alpha = 0.65f), radius = 3.1f, center = pt)
-                    drawCircle(Color.White.copy(alpha = 0.45f), radius = 1.1f, center = Offset(pt.x - 0.9f, pt.y - 0.9f))
+                    drawCircle(CartoonInkOutline, radius = 4.4f, center = pt)
+                    drawCircle(borderColor.copy(alpha = 0.78f), radius = 3.2f, center = pt)
+                    drawCircle(Color.White.copy(alpha = 0.55f), radius = 1.2f, center = Offset(pt.x - 0.9f, pt.y - 0.9f))
                 }
             }
     ) {
@@ -385,7 +547,7 @@ fun N64BeveledPanel(
 }
 
 /**
- * Sculpted circular 3D N64 Enamel Pin / Charm Badge for Relics (zero square boxes!).
+ * Sculpted circular 3D N64 Enamel Pin / Charm Badge for Relics!
  */
 @Composable
 fun N64RelicCharmBadge(
@@ -397,17 +559,16 @@ fun N64RelicCharmBadge(
     Canvas(modifier = Modifier.size(sizeDp)) {
         val r = size.minDimension * 0.48f
         val c = Offset(size.width * 0.5f, size.height * 0.5f)
-        // Gold brass pin rim
+        drawCircle(color = CartoonInkOutline, radius = r, center = c)
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(CollectibleTokenGold, Color(0xFF9C6900)),
+                listOf(CollectibleTokenGold, CollectibleGoldDark),
                 center = Offset(c.x - r * 0.2f, c.y - r * 0.2f),
-                radius = r * 1.25f
+                radius = r * 1.2f
             ),
-            radius = r,
+            radius = r * 0.94f,
             center = c
         )
-        // Sculpted domed enamel center
         val domeColor = if (discovered) primaryColor else N64ShelfViolet
         drawCircle(
             brush = Brush.radialGradient(
@@ -418,23 +579,22 @@ fun N64RelicCharmBadge(
                         (domeColor.blue + 0.28f).coerceAtMost(1f)
                     ),
                     domeColor,
-                    Color(domeColor.red * 0.5f, domeColor.green * 0.5f, domeColor.blue * 0.5f)
+                    Color(domeColor.red * 0.48f, domeColor.green * 0.48f, domeColor.blue * 0.48f)
                 ),
                 center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
                 radius = r * 1.1f
             ),
-            radius = r * 0.84f,
+            radius = r * 0.80f,
             center = c
         )
-        // Specular enamel crescent
         drawCircle(
-            color = Color.White.copy(alpha = 0.34f),
-            radius = r * 0.26f,
-            center = Offset(c.x - r * 0.28f, c.y - r * 0.30f)
+            color = Color.White.copy(alpha = 0.36f),
+            radius = r * 0.25f,
+            center = Offset(c.x - r * 0.26f, c.y - r * 0.28f)
         )
         drawGooglyEyes(
             center = Offset(c.x, c.y + r * 0.04f),
-            eyeRadius = r * 0.31f,
+            eyeRadius = r * 0.30f,
             mood = if (discovered) EyeMood.HAPPY else EyeMood.GRUMPY,
             eyeScale = eyeScale
         )
@@ -443,9 +603,8 @@ fun N64RelicCharmBadge(
 
 /**
  * Unique Banjo/Conker Character Portrait Renderer!
- * Uses pre-rendered N64 3D CGI portrait artwork for Clink, Ka-Ching & Madam Glitchelda,
- * and bespoke sculpted multi-part cartoon silhouettes (chef toque, badger stripes, soda dome,
- * crowned mascot boss, living cabinet marquee) for every other NPC—ZERO flat squares!
+ * Renders bespoke sculpted animated cartoon faces for ALL 5 new Friendly NPCs,
+ * ALL 3 Zone Bosses, ALL 4 Elite Wardens, plus CGI portraits for Clink, Ka-Ching & Glitchelda!
  */
 @Composable
 fun N64CharacterPortrait(
@@ -463,11 +622,21 @@ fun N64CharacterPortrait(
     }
     val frameColor = when (speaker) {
         VoiceSpeaker.CLINK -> CollectibleTokenGold
-        VoiceSpeaker.KACHING -> TikiJungleOrange
+        VoiceSpeaker.KACHING -> TavernAmber
         VoiceSpeaker.GLITCHELDA -> WitchGlitchLime
-        VoiceSpeaker.SLOTH_CHEF -> JiggyVictoryGreen
-        VoiceSpeaker.BOSS_MASCOT -> ChompingBombRed
-        else -> KazooElectricCyan
+        VoiceSpeaker.SLOTH_CHEF -> SpiralEmerald
+        VoiceSpeaker.BARNABY_BEAR -> TavernAmber
+        VoiceSpeaker.PIP_FOX -> BanjoCobalt
+        VoiceSpeaker.TOBY_TOAD -> SpiralEmerald
+        VoiceSpeaker.MIMI_OWL -> CollectibleTokenGold
+        VoiceSpeaker.SPARKS_FUSE -> SunnySkyAzure
+        VoiceSpeaker.BOSS_BUMPER_BELLY, VoiceSpeaker.BOSS_MASCOT -> KazooieCrimson
+        VoiceSpeaker.BOSS_GRABBY_PAWS -> BanjoCobalt
+        VoiceSpeaker.WARDEN_FLIPPER -> Color(0xFFB86BFF)
+        VoiceSpeaker.WARDEN_QUACKS -> TavernAmber
+        VoiceSpeaker.WARDEN_PUCKZILLA -> SunnySkyAzure
+        VoiceSpeaker.WARDEN_SLAMDUNK -> KazooieCrimson
+        else -> BanjoCobalt
     }
 
     Box(
@@ -475,7 +644,10 @@ fun N64CharacterPortrait(
         modifier = modifier
             .size(sizeDp)
             .clip(CircleShape)
-            .background(N64NightIndigo)
+            .background(CartoonInkOutline)
+            .padding(2.dp)
+            .clip(CircleShape)
+            .background(StorybookMahogany)
             .border(3.dp, frameColor, CircleShape)
     ) {
         if (cgiDrawable != null) {
@@ -496,28 +668,220 @@ fun N64CharacterPortrait(
                 val h = size.height
                 val cx = w * 0.5f
                 val cy = h * 0.54f
-                // Warm studio rim backdrop
+                // Warm Rareware studio rim backdrop
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(frameColor.copy(alpha = 0.45f), N64NightIndigo),
+                        listOf(frameColor.copy(alpha = 0.48f), StorybookMahogany),
                         center = Offset(cx, cy),
-                        radius = w * 0.65f
+                        radius = w * 0.68f
                     )
                 )
+
                 when (speaker) {
+                    VoiceSpeaker.BARNABY_BEAR -> {
+                        // Round cinnamon bear ears + honey inner ears
+                        drawCircle(Color(0xFF7B4423), w * 0.13f, Offset(cx - w * 0.25f, h * 0.26f))
+                        drawCircle(Color(0xFFD69A5E), w * 0.07f, Offset(cx - w * 0.25f, h * 0.26f))
+                        drawCircle(Color(0xFF7B4423), w * 0.13f, Offset(cx + w * 0.25f, h * 0.26f))
+                        drawCircle(Color(0xFFD69A5E), w * 0.07f, Offset(cx + w * 0.25f, h * 0.26f))
+                        // Cozy bear head + snout + red bowtie
+                        drawCircle(Color(0xFF9C592C), w * 0.30f, Offset(cx, cy + h * 0.04f))
+                        drawOval(Color(0xFFF0C68C), Offset(cx - w * 0.18f, cy + h * 0.04f), Size(w * 0.36f, h * 0.22f))
+                        drawOval(CartoonInkOutline, Offset(cx - w * 0.08f, cy + h * 0.04f), Size(w * 0.16f, h * 0.09f))
+                        // Cheerful red bowtie at bottom
+                        drawCircle(KazooieCrimson, w * 0.07f, Offset(cx - w * 0.08f, h * 0.87f))
+                        drawCircle(KazooieCrimson, w * 0.07f, Offset(cx + w * 0.08f, h * 0.87f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.04f), w * 0.12f, mood = EyeMood.HAPPY, eyeScale = eyeScale)
+                    }
+                    VoiceSpeaker.PIP_FOX -> {
+                        // Tall orange fox ears with cream tips
+                        val lEar = Path().apply {
+                            moveTo(cx - w * 0.28f, cy - h * 0.08f)
+                            lineTo(cx - w * 0.34f, h * 0.12f)
+                            lineTo(cx - w * 0.08f, cy - h * 0.20f)
+                            close()
+                        }
+                        val rEar = Path().apply {
+                            moveTo(cx + w * 0.28f, cy - h * 0.08f)
+                            lineTo(cx + w * 0.34f, h * 0.12f)
+                            lineTo(cx + w * 0.08f, cy - h * 0.20f)
+                            close()
+                        }
+                        drawPath(lEar, Color(0xFFE86A1E))
+                        drawPath(rEar, Color(0xFFE86A1E))
+                        // Orange fox head + cream cheeks + racing visor!
+                        drawOval(Color(0xFFE86A1E), Offset(cx - w * 0.30f, cy - h * 0.18f), Size(w * 0.60f, h * 0.50f))
+                        drawOval(CarnivalCream, Offset(cx - w * 0.24f, cy + h * 0.04f), Size(w * 0.48f, h * 0.24f))
+                        drawRoundRect(
+                            color = BanjoCobalt,
+                            topLeft = Offset(cx - w * 0.27f, h * 0.24f),
+                            size = Size(w * 0.54f, h * 0.13f),
+                            cornerRadius = CornerRadius(8f, 8f)
+                        )
+                        drawCircle(CartoonInkOutline, w * 0.055f, Offset(cx, cy + h * 0.10f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.01f), w * 0.12f, mood = EyeMood.CHEEKY, eyeScale = eyeScale)
+                    }
+                    VoiceSpeaker.TOBY_TOAD -> {
+                        // Emerald bullfrog dome with raised eye bumps & porter cap!
+                        drawOval(Color(0xFF28A455), Offset(cx - w * 0.33f, cy - h * 0.08f), Size(w * 0.66f, h * 0.46f))
+                        drawOval(Color(0xFF9EE886), Offset(cx - w * 0.24f, cy + h * 0.10f), Size(w * 0.48f, h * 0.24f))
+                        // Tiny brass bellhop porter cap perched between eye domes
+                        drawRoundRect(
+                            color = KazooieCrimson,
+                            topLeft = Offset(cx - w * 0.14f, h * 0.14f),
+                            size = Size(w * 0.28f, h * 0.14f),
+                            cornerRadius = CornerRadius(6f, 6f)
+                        )
+                        drawRect(CollectibleTokenGold, Offset(cx - w * 0.14f, h * 0.24f), Size(w * 0.28f, h * 0.04f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.12f), w * 0.135f, mood = EyeMood.HAPPY, eyeScale = eyeScale)
+                    }
+                    VoiceSpeaker.MIMI_OWL -> {
+                        // Plum feathered owl ear tufts + round brass glasses + golden beak!
+                        val lTuft = Path().apply {
+                            moveTo(cx - w * 0.24f, h * 0.34f)
+                            lineTo(cx - w * 0.36f, h * 0.14f)
+                            lineTo(cx - w * 0.08f, h * 0.26f)
+                            close()
+                        }
+                        val rTuft = Path().apply {
+                            moveTo(cx + w * 0.24f, h * 0.34f)
+                            lineTo(cx + w * 0.36f, h * 0.14f)
+                            lineTo(cx + w * 0.08f, h * 0.26f)
+                            close()
+                        }
+                        drawPath(lTuft, Color(0xFF7D4EA0))
+                        drawPath(rTuft, Color(0xFF7D4EA0))
+                        drawCircle(Color(0xFF9664BD), w * 0.30f, Offset(cx, cy + h * 0.05f))
+                        drawCircle(CarnivalCream, w * 0.21f, Offset(cx, cy + h * 0.07f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.02f), w * 0.125f, mood = EyeMood.HAPPY, eyeScale = eyeScale)
+                        // Golden brass glasses rims
+                        drawCircle(CollectibleTokenGold, w * 0.15f, Offset(cx - w * 0.13f, cy - h * 0.02f), style = Stroke(3f))
+                        drawCircle(CollectibleTokenGold, w * 0.15f, Offset(cx + w * 0.13f, cy - h * 0.02f), style = Stroke(3f))
+                        // Cute golden beak triangle
+                        val beak = Path().apply {
+                            moveTo(cx - w * 0.07f, cy + h * 0.10f)
+                            lineTo(cx + w * 0.07f, cy + h * 0.10f)
+                            lineTo(cx, cy + h * 0.23f)
+                            close()
+                        }
+                        drawPath(beak, CollectibleTokenGold)
+                    }
+                    VoiceSpeaker.SPARKS_FUSE -> {
+                        // Brass fuse cylinder + twin crackling lightning antennae!
+                        drawLine(CollectibleTokenGold, Offset(cx - w * 0.14f, h * 0.30f), Offset(cx - w * 0.24f, h * 0.12f), strokeWidth = 4.5f)
+                        drawLine(CollectibleTokenGold, Offset(cx + w * 0.14f, h * 0.30f), Offset(cx + w * 0.24f, h * 0.12f), strokeWidth = 4.5f)
+                        drawCircle(SunnySkyAzure, w * 0.06f, Offset(cx - w * 0.24f, h * 0.12f))
+                        drawCircle(SunnySkyAzure, w * 0.06f, Offset(cx + w * 0.24f, h * 0.12f))
+                        drawRoundRect(
+                            color = CollectibleTokenGold,
+                            topLeft = Offset(cx - w * 0.26f, h * 0.26f),
+                            size = Size(w * 0.52f, h * 0.56f),
+                            cornerRadius = CornerRadius(14f, 14f)
+                        )
+                        drawRect(Color(0xFF1F4E7A), Offset(cx - w * 0.26f, h * 0.38f), Size(w * 0.52f, h * 0.30f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.02f), w * 0.12f, mood = EyeMood.CHEEKY, eyeScale = eyeScale)
+                    }
+                    VoiceSpeaker.BOSS_BUMPER_BELLY, VoiceSpeaker.BOSS_MASCOT -> {
+                        // Jeweled King Crown + Crimson Bumper Belly Boss + Handlebar Mustache!
+                        val crown = Path().apply {
+                            moveTo(cx - w * 0.27f, h * 0.33f)
+                            lineTo(cx - w * 0.23f, h * 0.10f)
+                            lineTo(cx - w * 0.08f, h * 0.23f)
+                            lineTo(cx, h * 0.07f)
+                            lineTo(cx + w * 0.08f, h * 0.23f)
+                            lineTo(cx + w * 0.23f, h * 0.10f)
+                            lineTo(cx + w * 0.27f, h * 0.33f)
+                            close()
+                        }
+                        drawPath(crown, CollectibleTokenGold)
+                        drawCircle(KazooieCrimson, w * 0.045f, Offset(cx, h * 0.23f))
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(KazooieCrimson, Color(0xFF7D101B))),
+                            radius = w * 0.31f,
+                            center = Offset(cx, cy + h * 0.07f)
+                        )
+                        // Gold bumper rim stripes
+                        drawArc(CollectibleTokenGold, 200f, 140f, false, Offset(cx - w * 0.26f, cy - h * 0.18f), Size(w * 0.52f, h * 0.52f), style = Stroke(3.5f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.01f), w * 0.13f, mood = EyeMood.ANGRY, eyeScale = eyeScale)
+                        // Curled boss mustache!
+                        drawOval(CartoonInkOutline, Offset(cx - w * 0.24f, cy + h * 0.10f), Size(w * 0.24f, h * 0.10f))
+                        drawOval(CartoonInkOutline, Offset(cx, cy + h * 0.10f), Size(w * 0.24f, h * 0.10f))
+                    }
+                    VoiceSpeaker.BOSS_GRABBY_PAWS -> {
+                        // Glass Gumball Dome Head filled with colorful candy gumballs + red plush base!
+                        drawCircle(Color(0xFF9BE3FF).copy(alpha = 0.72f), w * 0.31f, Offset(cx, cy - h * 0.01f))
+                        drawCircle(KazooieCrimson, w * 0.09f, Offset(cx - w * 0.14f, cy - h * 0.14f))
+                        drawCircle(CollectibleTokenGold, w * 0.09f, Offset(cx + w * 0.12f, cy - h * 0.15f))
+                        drawCircle(SpiralEmerald, w * 0.085f, Offset(cx, cy - h * 0.21f))
+                        drawCircle(TavernAmber, w * 0.08f, Offset(cx + w * 0.16f, cy + h * 0.02f))
+                        // Red gumball machine collar
+                        drawRoundRect(
+                            color = KazooieCrimson,
+                            topLeft = Offset(cx - w * 0.28f, h * 0.65f),
+                            size = Size(w * 0.56f, h * 0.24f),
+                            cornerRadius = CornerRadius(10f, 10f)
+                        )
+                        drawCircle(Color.White.copy(alpha = 0.45f), w * 0.08f, Offset(cx - w * 0.16f, cy - h * 0.17f))
+                        drawGooglyEyes(Offset(cx, cy + h * 0.02f), w * 0.13f, mood = EyeMood.CHEEKY, eyeScale = eyeScale)
+                    }
+                    VoiceSpeaker.WARDEN_FLIPPER -> {
+                        // Purple Top Hat + Brass Monocle!
+                        drawRect(Color(0xFF4B1E78), Offset(cx - w * 0.20f, h * 0.09f), Size(w * 0.40f, h * 0.24f))
+                        drawRect(CollectibleTokenGold, Offset(cx - w * 0.20f, h * 0.27f), Size(w * 0.40f, h * 0.05f))
+                        drawRoundRect(Color(0xFF4B1E78), Offset(cx - w * 0.30f, h * 0.31f), Size(w * 0.60f, h * 0.07f), CornerRadius(6f, 6f))
+                        drawCircle(Color(0xFF8E44AD), w * 0.28f, Offset(cx, cy + h * 0.09f))
+                        drawGooglyEyes(Offset(cx, cy + h * 0.02f), w * 0.12f, mood = EyeMood.CHEEKY, eyeScale = eyeScale)
+                        // Gleaming brass monocle over right eye
+                        drawCircle(CollectibleTokenGold, w * 0.15f, Offset(cx + w * 0.13f, cy + h * 0.02f), style = Stroke(3.2f))
+                    }
+                    VoiceSpeaker.WARDEN_QUACKS -> {
+                        // Tin Knight Helm + Crimson Plume + Bright Orange Duck Bill!
+                        drawArc(KazooieCrimson, 180f, 180f, true, Offset(cx - w * 0.12f, h * 0.07f), Size(w * 0.24f, h * 0.24f))
+                        drawCircle(Color(0xFFB8C4D4), w * 0.29f, Offset(cx, cy + h * 0.04f))
+                        drawArc(Color(0xFF7A889B), 180f, 180f, true, Offset(cx - w * 0.29f, h * 0.22f), Size(w * 0.58f, h * 0.36f))
+                        drawGooglyEyes(Offset(cx, cy - h * 0.01f), w * 0.12f, mood = EyeMood.ANGRY, eyeScale = eyeScale)
+                        // Wide duck bill
+                        drawOval(TavernAmber, Offset(cx - w * 0.20f, cy + h * 0.09f), Size(w * 0.40f, h * 0.16f))
+                    }
+                    VoiceSpeaker.WARDEN_PUCKZILLA -> {
+                        // Vulcanized Hockey Puck Head + Gold Viking Horns + Cyan Visor!
+                        val lHorn = Path().apply {
+                            moveTo(cx - w * 0.24f, h * 0.34f)
+                            lineTo(cx - w * 0.38f, h * 0.12f)
+                            lineTo(cx - w * 0.14f, h * 0.26f)
+                            close()
+                        }
+                        val rHorn = Path().apply {
+                            moveTo(cx + w * 0.24f, h * 0.34f)
+                            lineTo(cx + w * 0.38f, h * 0.12f)
+                            lineTo(cx + w * 0.14f, h * 0.26f)
+                            close()
+                        }
+                        drawPath(lHorn, CollectibleTokenGold)
+                        drawPath(rHorn, CollectibleTokenGold)
+                        drawCircle(Color(0xFF222833), w * 0.30f, Offset(cx, cy + h * 0.06f))
+                        drawRoundRect(SunnySkyAzure, Offset(cx - w * 0.24f, cy - h * 0.08f), Size(w * 0.48f, h * 0.16f), CornerRadius(8f, 8f))
+                        drawGooglyEyes(Offset(cx, cy), w * 0.115f, mood = EyeMood.ANGRY, eyeScale = eyeScale)
+                    }
+                    VoiceSpeaker.WARDEN_SLAMDUNK -> {
+                        // Orange Pebbled Basketball Head + Cyan Sweatband + Hoop Rim!
+                        drawCircle(Color(0xFFEA6A1A), w * 0.30f, Offset(cx, cy + h * 0.06f))
+                        drawLine(CartoonInkOutline, Offset(cx - w * 0.28f, cy + h * 0.06f), Offset(cx + w * 0.28f, cy + h * 0.06f), strokeWidth = 2.5f)
+                        drawLine(CartoonInkOutline, Offset(cx, cy - h * 0.22f), Offset(cx, cy + h * 0.34f), strokeWidth = 2.5f)
+                        // Bright cyan sweatband
+                        drawRoundRect(BanjoCobalt, Offset(cx - w * 0.29f, h * 0.29f), Size(w * 0.58f, h * 0.11f), CornerRadius(6f, 6f))
+                        drawGooglyEyes(Offset(cx, cy + h * 0.01f), w * 0.12f, mood = EyeMood.ANGRY, eyeScale = eyeScale)
+                    }
                     VoiceSpeaker.SLOTH_CHEF -> {
-                        // Tall pleated white Chef Toque hat!
-                        drawCircle(WarmPaperCream, radius = w * 0.16f, center = Offset(cx - w * 0.14f, h * 0.24f))
-                        drawCircle(WarmPaperCream, radius = w * 0.18f, center = Offset(cx, h * 0.20f))
-                        drawCircle(WarmPaperCream, radius = w * 0.16f, center = Offset(cx + w * 0.14f, h * 0.24f))
-                        // Shaggy sloth face + cream snout
+                        drawCircle(CarnivalCream, radius = w * 0.16f, center = Offset(cx - w * 0.14f, h * 0.24f))
+                        drawCircle(CarnivalCream, radius = w * 0.18f, center = Offset(cx, h * 0.20f))
+                        drawCircle(CarnivalCream, radius = w * 0.16f, center = Offset(cx + w * 0.14f, h * 0.24f))
                         drawCircle(Color(0xFF8C6244), radius = w * 0.30f, center = Offset(cx, cy + h * 0.06f))
-                        drawOval(WarmPaperCream, Offset(cx - w * 0.22f, cy + h * 0.04f), Size(w * 0.44f, h * 0.24f))
-                        drawOval(Color(0xFF2B1810), Offset(cx - w * 0.07f, cy + h * 0.07f), Size(w * 0.14f, h * 0.08f))
+                        drawOval(CarnivalCream, Offset(cx - w * 0.22f, cy + h * 0.04f), Size(w * 0.44f, h * 0.24f))
+                        drawOval(CartoonInkOutline, Offset(cx - w * 0.07f, cy + h * 0.07f), Size(w * 0.14f, h * 0.08f))
                         drawGooglyEyes(Offset(cx, cy - h * 0.02f), w * 0.12f, mood = EyeMood.DEADPAN_CYNICAL, eyeScale = eyeScale)
                     }
                     VoiceSpeaker.BADGER_RIVAL, VoiceSpeaker.RACCOON_SHADY -> {
-                        // Pointed animal ears + striped badger/raccoon bandit mask + backwards cap!
                         val leftEar = Path().apply {
                             moveTo(cx - w * 0.28f, cy - h * 0.12f)
                             lineTo(cx - w * 0.34f, h * 0.16f)
@@ -530,54 +894,39 @@ fun N64CharacterPortrait(
                             lineTo(cx + w * 0.10f, cy - h * 0.22f)
                             close()
                         }
-                        drawPath(leftEar, Color(0xFF3E3554))
-                        drawPath(rightEar, Color(0xFF3E3554))
-                        // Head oval
-                        drawOval(Color(0xFFDDE2EE), Offset(cx - w * 0.30f, cy - h * 0.22f), Size(w * 0.60f, h * 0.54f))
-                        // Bandit fur mask
-                        drawOval(Color(0xFF231D34), Offset(cx - w * 0.28f, cy - h * 0.12f), Size(w * 0.56f, h * 0.22f))
-                        // Backwards neon snapback cap!
-                        drawArc(MascotBerryMagenta, 180f, 180f, true, Offset(cx - w * 0.28f, h * 0.16f), Size(w * 0.56f, h * 0.28f))
+                        drawPath(leftEar, Color(0xFF4C3C34))
+                        drawPath(rightEar, Color(0xFF4C3C34))
+                        drawOval(Color(0xFFEAE2D6), Offset(cx - w * 0.30f, cy - h * 0.22f), Size(w * 0.60f, h * 0.54f))
+                        drawOval(Color(0xFF2B201C), Offset(cx - w * 0.28f, cy - h * 0.12f), Size(w * 0.56f, h * 0.22f))
+                        drawArc(KazooieCrimson, 180f, 180f, true, Offset(cx - w * 0.28f, h * 0.16f), Size(w * 0.56f, h * 0.28f))
                         drawGooglyEyes(Offset(cx, cy - h * 0.02f), w * 0.12f, mood = EyeMood.CHEEKY, eyeScale = eyeScale)
                     }
-                    VoiceSpeaker.BOSS_MASCOT -> {
-                        // Jeweled Gold Crown + Metallic Crimson Bumper Boss Head!
-                        val crown = Path().apply {
-                            moveTo(cx - w * 0.26f, h * 0.34f)
-                            lineTo(cx - w * 0.22f, h * 0.12f)
-                            lineTo(cx - w * 0.08f, h * 0.24f)
-                            lineTo(cx, h * 0.08f)
-                            lineTo(cx + w * 0.08f, h * 0.24f)
-                            lineTo(cx + w * 0.22f, h * 0.12f)
-                            lineTo(cx + w * 0.26f, h * 0.34f)
-                            close()
-                        }
-                        drawPath(crown, CollectibleTokenGold)
-                        drawCircle(
-                            brush = Brush.radialGradient(listOf(ChompingBombRed, Color(0xFF7A0D18))),
-                            radius = w * 0.30f,
-                            center = Offset(cx, cy + h * 0.08f)
-                        )
-                        drawGooglyEyes(Offset(cx, cy + h * 0.03f), w * 0.13f, mood = EyeMood.ANGRY, eyeScale = eyeScale)
-                    }
                     else -> {
-                        // Domed Chrome Soda/Cabinet Prop with glowing visor & straw/antenna!
                         drawLine(CollectibleTokenGold, Offset(cx, h * 0.10f), Offset(cx + w * 0.16f, h * 0.24f), strokeWidth = 5f)
                         drawCircle(
-                            brush = Brush.radialGradient(listOf(KazooElectricCyan, Color(0xFF0A4B78))),
+                            brush = Brush.radialGradient(listOf(BanjoCobalt, Color(0xFF0E5385))),
                             radius = w * 0.30f,
                             center = Offset(cx, cy + h * 0.06f)
                         )
                         drawGooglyEyes(Offset(cx, cy + h * 0.02f), w * 0.13f, mood = EyeMood.HAPPY, eyeScale = eyeScale)
                     }
                 }
-                // Animated chattering cartoon mouth
-                val mouthH = if (isTalking) h * 0.13f else h * 0.05f
-                drawOval(
-                    color = N64NightIndigo,
-                    topLeft = Offset(cx - w * 0.14f, h * 0.72f),
-                    size = Size(w * 0.28f, mouthH)
-                )
+                // Animated chattering cartoon mouth (skipped for Owl who has a beak)
+                if (speaker != VoiceSpeaker.MIMI_OWL) {
+                    val mouthH = if (isTalking) h * 0.13f else h * 0.05f
+                    drawOval(
+                        color = CartoonInkOutline,
+                        topLeft = Offset(cx - w * 0.13f, h * 0.72f),
+                        size = Size(w * 0.26f, mouthH)
+                    )
+                    if (isTalking) {
+                        drawOval(
+                            color = KazooieCrimson.copy(alpha = 0.85f),
+                            topLeft = Offset(cx - w * 0.08f, h * 0.77f),
+                            size = Size(w * 0.16f, mouthH * 0.52f)
+                        )
+                    }
+                }
             }
         }
     }
@@ -601,8 +950,8 @@ fun DrawScope.drawGooglyEyes(
     val rightCenter = Offset(center.x + sep * 0.5f, center.y)
 
     listOf(leftCenter to true, rightCenter to false).forEach { (eyePos, isLeft) ->
-        drawCircle(color = Color(0xFF0E0820), radius = r * 1.18f, center = eyePos)
-        drawCircle(color = Color(0xFFF6F4FF), radius = r, center = eyePos)
+        drawCircle(color = CartoonInkOutline, radius = r * 1.18f, center = eyePos)
+        drawCircle(color = Color(0xFFFFFBF2), radius = r, center = eyePos)
         drawCircle(
             color = Color.White,
             radius = r * 0.82f,
@@ -621,7 +970,7 @@ fun DrawScope.drawGooglyEyes(
         }
 
         val pupilCenter = eyePos + pupilOffset
-        drawCircle(color = Color(0xFF110A24), radius = r * 0.48f, center = pupilCenter)
+        drawCircle(color = CartoonInkOutline, radius = r * 0.48f, center = pupilCenter)
         drawCircle(
             color = Color.White,
             radius = r * 0.17f,
@@ -632,7 +981,7 @@ fun DrawScope.drawGooglyEyes(
             EyeMood.ANGRY -> {
                 val tilt = if (isLeft) r * 0.42f else -r * 0.42f
                 drawLine(
-                    color = Color(0xFF120824),
+                    color = CartoonInkOutline,
                     start = Offset(eyePos.x - r * 0.9f, eyePos.y - r * 0.95f - tilt * 0.5f),
                     end = Offset(eyePos.x + r * 0.9f, eyePos.y - r * 0.95f + tilt * 0.5f),
                     strokeWidth = (r * 0.38f).coerceAtLeast(2.5f)
@@ -640,7 +989,7 @@ fun DrawScope.drawGooglyEyes(
             }
             EyeMood.GRUMPY -> {
                 drawArc(
-                    color = Color(0xFF4B3578),
+                    color = WarmTimberTrim,
                     startAngle = 180f,
                     sweepAngle = 180f,
                     useCenter = true,
@@ -651,7 +1000,7 @@ fun DrawScope.drawGooglyEyes(
             EyeMood.CHEEKY -> {
                 val lift = if (isLeft) -r * 0.2f else r * 0.15f
                 drawLine(
-                    color = Color(0xFF190E36),
+                    color = CartoonInkOutline,
                     start = Offset(eyePos.x - r * 0.8f, eyePos.y - r * 1.1f + lift),
                     end = Offset(eyePos.x + r * 0.8f, eyePos.y - r * 1.1f - lift),
                     strokeWidth = (r * 0.3f).coerceAtLeast(2f)
@@ -659,12 +1008,12 @@ fun DrawScope.drawGooglyEyes(
             }
             EyeMood.DEADPAN_CYNICAL -> {
                 drawRect(
-                    color = Color(0xFF5D3A8A),
+                    color = Color(0xFF7D573B),
                     topLeft = Offset(eyePos.x - r, eyePos.y - r),
                     size = Size(r * 2f, r * 0.92f)
                 )
                 drawLine(
-                    color = Color(0xFF120824),
+                    color = CartoonInkOutline,
                     start = Offset(eyePos.x - r, eyePos.y - r * 0.08f),
                     end = Offset(eyePos.x + r, eyePos.y - r * 0.08f),
                     strokeWidth = 2.5f
@@ -685,7 +1034,7 @@ fun DrawScope.drawSpinning3DToken(
 ) {
     val xSquash = (cos(spinPhase).let { kotlin.math.abs(it) } * 0.72f + 0.28f)
     drawOval(
-        color = Color(0xFFA67400),
+        color = CollectibleGoldDark,
         topLeft = Offset(center.x - radius * xSquash - 3f, center.y - radius),
         size = Size(radius * 2f * xSquash + 6f, radius * 2f)
     )
@@ -703,7 +1052,7 @@ fun DrawScope.drawSpinning3DToken(
 }
 
 /**
- * Wraps mini-game and boss arenas in a curved 90s CRT arcade monitor frame with
+ * Wraps mini-game and boss arenas in a warm brass-bezel 90s arcade CRT frame with
  * configurable scanlines, phosphor rim bloom, and Boss Sabotage glitch overlays.
  */
 @Composable
@@ -716,18 +1065,18 @@ fun CurvedCrtFrame(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val cornerDp = (16f + curvatureGlow * 14f).dp
+    val cornerDp = (10f + curvatureGlow * 10f).dp
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerDp))
-            .background(Color(0xFF090514))
+            .background(Color(0xFF140C09))
             .border(
-                width = 4.dp,
+                width = 3.dp,
                 brush = Brush.verticalGradient(
                     listOf(
-                        accentColor.copy(alpha = 0.90f),
-                        MascotBerryMagenta.copy(alpha = 0.70f),
-                        CollectibleTokenGold.copy(alpha = 0.65f)
+                        CollectibleTokenGold.copy(alpha = 0.92f),
+                        accentColor.copy(alpha = 0.78f),
+                        TavernAmber.copy(alpha = 0.72f)
                     )
                 ),
                 shape = RoundedCornerShape(cornerDp)
@@ -742,10 +1091,10 @@ fun CurvedCrtFrame(
                 val step = 6.dp.toPx()
                 while (y < size.height) {
                     drawLine(
-                        color = Color.Black.copy(alpha = alpha * 0.45f),
+                        color = Color.Black.copy(alpha = alpha * 0.35f),
                         start = Offset(0f, y),
                         end = Offset(size.width, y),
-                        strokeWidth = 1.6f
+                        strokeWidth = 1.4f
                     )
                     y += step
                 }
@@ -756,51 +1105,15 @@ fun CurvedCrtFrame(
                         colors = listOf(
                             Color.Transparent,
                             Color.Transparent,
-                            accentColor.copy(alpha = 0.12f * curvatureGlow),
-                            Color(0x9905020C)
+                            accentColor.copy(alpha = 0.09f * curvatureGlow),
+                            Color(0x66120906)
                         ),
                         center = Offset(size.width * 0.5f, size.height * 0.5f),
-                        radius = maxOf(size.width, size.height) * 0.68f
+                        radius = maxOf(size.width, size.height) * 0.72f
                     ),
                     size = size,
-                    cornerRadius = CornerRadius(24f, 24f)
+                    cornerRadius = CornerRadius(18f, 18f)
                 )
-                // Curved upper-left CRT glass specular crescent reflection
-                val glarePath = Path().apply {
-                    moveTo(size.width * 0.05f, size.height * 0.04f)
-                    lineTo(size.width * 0.42f, size.height * 0.04f)
-                    quadraticTo(size.width * 0.14f, size.height * 0.09f, size.width * 0.05f, size.height * 0.28f)
-                    close()
-                }
-                drawPath(
-                    path = glarePath,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = (0.14f * curvatureGlow).coerceAtMost(0.18f)),
-                            accentColor.copy(alpha = (0.06f * curvatureGlow).coerceAtMost(0.08f)),
-                            Color.Transparent
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width * 0.35f, size.height * 0.26f)
-                    )
-                )
-                // 4 subtle arcade monitor bezel corner bolts
-                val boltInset = 11.dp.toPx()
-                listOf(
-                    Offset(boltInset, boltInset),
-                    Offset(size.width - boltInset, boltInset),
-                    Offset(boltInset, size.height - boltInset),
-                    Offset(size.width - boltInset, size.height - boltInset)
-                ).forEach { pt ->
-                    drawCircle(Color(0x990A0714), radius = 4.2f, center = pt)
-                    drawCircle(Color(0x668C96B8), radius = 2.6f, center = pt)
-                    drawLine(
-                        color = Color(0x88100A20),
-                        start = Offset(pt.x - 1.8f, pt.y - 1.2f),
-                        end = Offset(pt.x + 1.8f, pt.y + 1.2f),
-                        strokeWidth = 1.2f
-                    )
-                }
             }
             if (glitchActive) {
                 for (band in 0..5) {
@@ -816,7 +1129,7 @@ fun CurvedCrtFrame(
 
         if (reversedControlsActive) {
             Surface(
-                color = ChompingBombRed.copy(alpha = 0.92f),
+                color = ChompingBombRed.copy(alpha = 0.94f),
                 shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
                 modifier = Modifier.align(Alignment.TopCenter)
             ) {
@@ -856,7 +1169,7 @@ fun N64DialogueBanner(
             if (idx % 4 == 0 || idx == 2) {
                 N64SoundEngine.playVoiceGrunt(speaker, idx / 2)
             }
-            delay(34L)
+            delay(32L)
         }
     }
 
@@ -876,7 +1189,7 @@ fun N64DialogueBanner(
 
     N64BeveledPanel(
         borderColor = accentColor,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(10.dp),
         modifier = modifier
             .fillMaxWidth()
             .then(
@@ -894,14 +1207,14 @@ fun N64DialogueBanner(
                 speaker = speaker,
                 isTalking = isTalking,
                 eyeScale = eyeScale,
-                sizeDp = 62.dp,
+                sizeDp = 58.dp,
                 modifier = Modifier.graphicsLayer {
                     this.scaleX = scaleX
                     this.scaleY = scaleY
                 }
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -911,14 +1224,14 @@ fun N64DialogueBanner(
                 ) {
                     Text(
                         text = speakerName.uppercase(),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = accentColor
                     )
                     if (onDismiss != null) {
                         Text(
                             text = if (isTalking) "TAP >>" else "OK",
                             style = MaterialTheme.typography.labelSmall,
-                            color = WarmPaperCream.copy(alpha = 0.78f)
+                            color = WarmPaperCream.copy(alpha = 0.80f)
                         )
                     }
                 }
@@ -945,7 +1258,7 @@ fun SpinningIrisWipeOverlay(
     LaunchedEffect(wipeTriggerKey) {
         if (wipeTriggerKey > 0) {
             active = 1
-            delay(260L)
+            delay(250L)
             active = 0
         }
     }
@@ -969,7 +1282,7 @@ fun SpinningIrisWipeOverlay(
                 )
             }
             clipPath(hole, clipOp = ClipOp.Difference) {
-                drawRect(color = N64NightIndigo)
+                drawRect(color = StorybookMahogany)
             }
             drawCircle(
                 color = CollectibleTokenGold,
@@ -1002,11 +1315,11 @@ fun N64VictoryConfettiCanvas(
     val palette = remember {
         listOf(
             CollectibleTokenGold,
-            MascotBerryMagenta,
-            KazooElectricCyan,
-            JiggyVictoryGreen,
-            TikiJungleOrange,
-            WarmPaperCream
+            KazooieCrimson,
+            BanjoCobalt,
+            SpiralEmerald,
+            TavernAmber,
+            CarnivalCream
         )
     }
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -1018,10 +1331,9 @@ fun N64VictoryConfettiCanvas(
             val sway = sin(phase * 6.283f * (1f + (i % 3) * 0.5f) + i * 1.1f) * 26f
             val x = size.width * seedX + sway
             val y = size.height * yFrac
-            val col = palette[i % palette.size].copy(alpha = 0.68f)
+            val col = palette[i % palette.size].copy(alpha = 0.74f)
             val rot = (phase * 360f * (if (i % 2 == 0) 1f else -1f) + i * 47f) % 360f
             if (i % 4 == 0) {
-                // Twinkling golden diamond star
                 val s = 7f + (i % 3) * 2.5f
                 rotate(rot, pivot = Offset(x, y)) {
                     drawRect(
@@ -1031,7 +1343,6 @@ fun N64VictoryConfettiCanvas(
                     )
                 }
             } else {
-                // Tumbling paper confetti ribbon
                 val w = 11f + (i % 3) * 3f
                 val h = 5f + (i % 2) * 2.5f
                 rotate(rot, pivot = Offset(x, y)) {
@@ -1046,4 +1357,3 @@ fun N64VictoryConfettiCanvas(
         }
     }
 }
-

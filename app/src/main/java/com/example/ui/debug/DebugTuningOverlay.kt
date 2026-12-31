@@ -346,6 +346,55 @@ private fun GamesAndBossBalanceTab(
             }
         }
         item {
+            SectionCard("14. Crossy-Hopper 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.ARCADE_HOPPER) } }) {
+                IntSlider("Target Score", t.hopperTargetScore, 200..3000) { v -> onUpdate { it.copy(hopperTargetScore = v) } }
+                FloatSlider("Round Seconds", t.hopperRoundSeconds, 15f..90f) { v -> onUpdate { it.copy(hopperRoundSeconds = v) } }
+                FloatSlider("Traffic & Log Speed", t.hopperTrafficSpeed, 0.5f..2.2f) { v -> onUpdate { it.copy(hopperTrafficSpeed = v) } }
+            }
+        }
+        item {
+            SectionCard("15. Juicy Fruit-Slice 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.FRUIT_SLICE) } }) {
+                IntSlider("Target Score", t.fruitTargetScore, 200..3000) { v -> onUpdate { it.copy(fruitTargetScore = v) } }
+                FloatSlider("Round Seconds", t.fruitRoundSeconds, 15f..90f) { v -> onUpdate { it.copy(fruitRoundSeconds = v) } }
+                FloatSlider("Fruit Toss Rate", t.fruitTossRate, 0.5f..2.2f) { v -> onUpdate { it.copy(fruitTossRate = v) } }
+            }
+        }
+        item {
+            SectionCard("16. Peg-Drop Plinko 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.PLINKO_DROP) } }) {
+                IntSlider("Target Score", t.plinkoTargetScore, 200..3000) { v -> onUpdate { it.copy(plinkoTargetScore = v) } }
+                IntSlider("Starting Pucks", t.plinkoBallCount, 3..15) { v -> onUpdate { it.copy(plinkoBallCount = v) } }
+                FloatSlider("Peg Bounciness", t.plinkoPegBounce, 0.5f..1.8f) { v -> onUpdate { it.copy(plinkoPegBounce = v) } }
+            }
+        }
+        item {
+            SectionCard("17. Carnival Ring-Toss 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.RING_TOSS) } }) {
+                IntSlider("Target Score", t.ringTargetScore, 200..3000) { v -> onUpdate { it.copy(ringTargetScore = v) } }
+                IntSlider("Starting Rings", t.ringCount, 4..16) { v -> onUpdate { it.copy(ringCount = v) } }
+                FloatSlider("Gold Bottle Speed", t.ringPegSpeed, 0.4f..2.2f) { v -> onUpdate { it.copy(ringPegSpeed = v) } }
+            }
+        }
+        item {
+            SectionCard("18. Key-Master Vault 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.KEY_MASTER) } }) {
+                IntSlider("Target Score", t.keyTargetScore, 200..3000) { v -> onUpdate { it.copy(keyTargetScore = v) } }
+                FloatSlider("Round Seconds", t.keyRoundSeconds, 15f..90f) { v -> onUpdate { it.copy(keyRoundSeconds = v) } }
+                FloatSlider("Key Slide Speed", t.keySlideSpeed, 0.5f..2.2f) { v -> onUpdate { it.copy(keySlideSpeed = v) } }
+            }
+        }
+        item {
+            SectionCard("19. Reel-Em-In Fishing 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.ARCADE_FISHING) } }) {
+                IntSlider("Target Score", t.fishingTargetScore, 200..3000) { v -> onUpdate { it.copy(fishingTargetScore = v) } }
+                FloatSlider("Round Seconds", t.fishingRoundSeconds, 15f..90f) { v -> onUpdate { it.copy(fishingRoundSeconds = v) } }
+                FloatSlider("Fish Pull Strength", t.fishingPullStrength, 0.5f..2.2f) { v -> onUpdate { it.copy(fishingPullStrength = v) } }
+            }
+        }
+        item {
+            SectionCard("20. Laser-Vault Dodge 64 (Modern)", onReset = { onUpdate { it.resetCabinet(ArcadeGameType.LASER_DODGE) } }) {
+                IntSlider("Target Score", t.laserTargetScore, 200..3000) { v -> onUpdate { it.copy(laserTargetScore = v) } }
+                FloatSlider("Round Seconds", t.laserRoundSeconds, 15f..90f) { v -> onUpdate { it.copy(laserRoundSeconds = v) } }
+                FloatSlider("Laser Sweep Speed", t.laserBeamSpeed, 0.5f..2.2f) { v -> onUpdate { it.copy(laserBeamSpeed = v) } }
+            }
+        }
+        item {
             SectionCard("Mascot-Machine Bosses & Elite Wardens", onReset = { onUpdate { it.resetBosses() } }) {
                 IntSlider("Phase HP Points", t.bossPhaseScoreBase, 250..2200) { v -> onUpdate { it.copy(bossPhaseScoreBase = v) } }
                 FloatSlider("Boss Sabotage Cooldown (s)", t.bossSabotageInterval, 3f..18f) { v -> onUpdate { it.copy(bossSabotageInterval = v) } }
@@ -458,7 +507,7 @@ private fun SandboxAndCheatsTab(
         }
 
         item {
-            SectionCard("Instant 13-Cabinet, Elite Warden & Boss Launcher") {
+            SectionCard("Instant 20-Cabinet, Elite Warden & Boss Launcher") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3).forEach { z ->
                         FilterChip(

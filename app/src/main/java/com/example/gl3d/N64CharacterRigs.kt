@@ -15,7 +15,7 @@ object N64CharacterRigs {
 
     /**
      * Expressive 3D spherical cartoon eyeballs with glossy speculars, animated pupils,
-     * and sculpted 3D eyebrows/eyelids (including weary Conker-style half-closed lids).
+     * automatic Banjo/Conker blinking upper eyelids, and sculpted 3D eyebrows!
      */
     fun drawGooglyEyes3D(
         ctx: N64DrawCtx,
@@ -24,10 +24,16 @@ object N64CharacterRigs {
         lookX: Float = 0f,
         lookY: Float = 0f,
         mood: EyeMood = EyeMood.CHEEKY,
-        lidColor: GlColor = GlColor.VelvetPurple
+        lidColor: GlColor = GlColor.HoneyOak,
+        timeSec: Float = 0f
     ) {
         val px = lookX.coerceIn(-0.45f, 0.45f) * radius
         val py = lookY.coerceIn(-0.45f, 0.45f) * radius
+        // Organic Rareware blink cycle every ~3.6 seconds (quick 140ms lid drop!)
+        val blinkPhase = (timeSec % 3.6f)
+        val blinkClosed = if (timeSec > 0f && blinkPhase > 3.44f) {
+            sin(((blinkPhase - 3.44f) / 0.16f) * kotlin.math.PI.toFloat()).coerceIn(0f, 1f)
+        } else 0f
 
         for (side in listOf(-1f, 1f)) {
             ctx.push()
@@ -36,7 +42,7 @@ object N64CharacterRigs {
             // Bulging glossy white 3D eyeball
             ctx.push()
             ctx.scale(radius, radius * 1.08f, radius * 0.88f)
-            ctx.drawMesh(ctx.meshes.sphere, GlColor.White, GlColor.Cyan, specStrength = 0.85f)
+            ctx.drawMesh(ctx.meshes.sphere, GlColor.White, GlColor.WarmGold, specStrength = 0.90f)
             ctx.pop()
 
             // Dark 3D pupil hemisphere
@@ -53,6 +59,16 @@ object N64CharacterRigs {
             ctx.drawMesh(ctx.meshes.sphere, GlColor.White, GlColor.White, specStrength = 1.0f)
             ctx.pop()
 
+            // Automatic animated blinking upper eyelid dome!
+            if (blinkClosed > 0.05f) {
+                ctx.push()
+                ctx.translate(0f, radius * (0.14f - blinkClosed * 0.16f), 0.015f)
+                ctx.rotate(90f * blinkClosed, 1f, 0f, 0f)
+                ctx.scale(radius * 1.11f, radius * 1.14f, radius * 0.98f)
+                ctx.drawMesh(ctx.meshes.hemisphere, lidColor, GlColor.WarmGold, 0.35f)
+                ctx.pop()
+            }
+
             // Expressive 3D eyelids & brows
             when (mood) {
                 EyeMood.ANGRY -> {
@@ -60,7 +76,7 @@ object N64CharacterRigs {
                     ctx.translate(0f, radius * 0.86f, radius * 0.45f)
                     ctx.rotate(if (side < 0f) -24f else 24f, 0f, 0f, 1f)
                     ctx.scale(radius * 1.8f, radius * 0.35f, radius * 0.55f)
-                    ctx.drawMesh(ctx.meshes.box, GlColor.Charcoal, GlColor.BombRed, 0.25f)
+                    ctx.drawMesh(ctx.meshes.box, GlColor.Charcoal, GlColor.KazooieRed, 0.25f)
                     ctx.pop()
                 }
                 EyeMood.GRUMPY, EyeMood.DEADPAN_CYNICAL -> {
@@ -84,6 +100,142 @@ object N64CharacterRigs {
             }
             ctx.pop()
         }
+    }
+
+    /**
+     * Articulated Banjo-Kazooie / Conker hinged lower jaw that chatters playfully when speaking!
+     */
+    fun drawHingedJaw3D(
+        ctx: N64DrawCtx,
+        jawColor: GlColor,
+        width: Float = 0.55f,
+        openDeg: Float = 16f,
+        hasGoldTooth: Boolean = false
+    ) {
+        ctx.push()
+        ctx.rotate(openDeg.coerceIn(0f, 38f), 1f, 0f, 0f)
+        // Lower chin lip
+        ctx.push()
+        ctx.translate(0f, -0.06f, 0.10f)
+        ctx.scale(width, 0.16f, 0.30f)
+        ctx.drawMesh(ctx.meshes.box, jawColor, GlColor.WarmGold, 0.45f)
+        ctx.pop()
+        // Playful cartoon teeth row!
+        for (i in -2..2) {
+            ctx.push()
+            ctx.translate(i * (width * 0.18f), 0.03f, 0.22f)
+            ctx.scale(0.08f, 0.09f, 0.07f)
+            val isGold = hasGoldTooth && i == 1
+            ctx.drawMesh(
+                ctx.meshes.box,
+                if (isGold) GlColor.JiggyGold else GlColor.Cream,
+                GlColor.Gold,
+                if (isGold) 1.0f else 0.7f,
+                if (isGold) N64Pattern.METALLIC else N64Pattern.SOLID
+            )
+            ctx.pop()
+        }
+        ctx.pop()
+    }
+
+    /**
+     * Friendly 3D Storybook Arcade NPCs (0 = Barnaby Bear, 1 = Pip the Roller-Skating Fox, 2 = Toby Toad)!
+     */
+    fun draw3DFriendlyNpcCritter(
+        ctx: N64DrawCtx,
+        npcIndex: Int,
+        timeSec: Float,
+        eyeScale: Float = 1f
+    ) {
+        val bounce = abs(sin(timeSec * 3.8f + npcIndex * 1.2f)) * 0.11f
+        val squash = 1f + sin(timeSec * 7.6f + npcIndex) * 0.04f
+        ctx.push()
+        ctx.translate(0f, bounce, 0f)
+        ctx.scale(1f / squash, squash, 1f / squash)
+        ctx.rotate(sin(timeSec * 2.0f + npcIndex) * 16f, 0f, 1f, 0f)
+
+        when (npcIndex % 3) {
+            0 -> {
+                // Barnaby the Arcade Bear (warm honey-brown fur, Banjo blue overalls, waving wrench!)
+                ctx.push()
+                ctx.translate(0f, -0.18f, 0f)
+                ctx.scale(0.58f, 0.56f, 0.50f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.BanjoCobalt, GlColor.Cream, 0.35f, N64Pattern.VELVET_PLUSH)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.36f, 0.04f)
+                ctx.scale(0.46f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.HoneyOak, GlColor.WarmGold, 0.35f, N64Pattern.VELVET_PLUSH)
+                ctx.pop()
+                // Round teddy bear ears
+                for (side in listOf(-1f, 1f)) {
+                    ctx.push()
+                    ctx.translate(side * 0.36f, 0.72f, 0f)
+                    ctx.scale(0.18f)
+                    ctx.drawMesh(ctx.meshes.sphere, GlColor.HoneyOak, GlColor.WarmGold, 0.35f)
+                    ctx.pop()
+                }
+                // Cream bear muzzle + button nose
+                ctx.push()
+                ctx.translate(0f, 0.25f, 0.42f)
+                ctx.scale(0.24f, 0.18f, 0.20f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.Cream, GlColor.WarmGold, 0.45f)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.32f, 0.58f)
+                ctx.scale(0.09f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.Charcoal, GlColor.White, 0.9f)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.44f, 0.40f)
+                drawGooglyEyes3D(ctx, 0.30f * eyeScale, 0.13f * eyeScale, mood = EyeMood.HAPPY, lidColor = GlColor.HoneyOak, timeSec = timeSec)
+                ctx.pop()
+            }
+            1 -> {
+                // Pip the Roller-Skating Fox (bright orange fur, pointy fox ears, cool cyan visor!)
+                ctx.push()
+                ctx.translate(0f, -0.18f, 0f)
+                ctx.scale(0.48f, 0.52f, 0.44f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.Orange, GlColor.Cream, 0.45f, N64Pattern.VELVET_PLUSH)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.34f, 0.04f)
+                ctx.scale(0.44f, 0.40f, 0.44f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.Orange, GlColor.Gold, 0.45f, N64Pattern.VELVET_PLUSH)
+                ctx.pop()
+                // Pointy fox ears
+                for (side in listOf(-1f, 1f)) {
+                    ctx.push()
+                    ctx.translate(side * 0.28f, 0.72f, 0f)
+                    ctx.rotate(side * -18f, 0f, 0f, 1f)
+                    ctx.scale(0.16f, 0.34f, 0.14f)
+                    ctx.drawMesh(ctx.meshes.cone, GlColor.Orange, GlColor.Cream, 0.4f)
+                    ctx.pop()
+                }
+                // Retro visor band
+                ctx.push()
+                ctx.translate(0f, 0.54f, 0.16f)
+                ctx.scale(0.46f, 0.10f, 0.48f)
+                ctx.drawMesh(ctx.meshes.cylinder, GlColor.BanjoCobalt, GlColor.Cream, 0.85f)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.38f, 0.42f)
+                drawGooglyEyes3D(ctx, 0.28f * eyeScale, 0.12f * eyeScale, mood = EyeMood.CHEEKY, lidColor = GlColor.Orange, timeSec = timeSec)
+                ctx.pop()
+            }
+            else -> {
+                // Toby the Token Toad (lush emerald frog, brass vest, big cheerful grin!)
+                ctx.push()
+                ctx.scale(0.62f, 0.48f, 0.56f)
+                ctx.drawMesh(ctx.meshes.sphere, GlColor.SpiralEmerald, GlColor.JiggyGold, 0.5f, N64Pattern.VELVET_PLUSH)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.42f, 0.24f)
+                drawGooglyEyes3D(ctx, 0.44f * eyeScale, 0.18f * eyeScale, mood = EyeMood.HAPPY, lidColor = GlColor.SpiralEmerald, timeSec = timeSec)
+                ctx.pop()
+            }
+        }
+        ctx.pop()
     }
 
     /**
@@ -223,10 +375,10 @@ object N64CharacterRigs {
         ctx.drawMesh(ctx.meshes.star, GlColor.Gold, GlColor.Cream, 1.0f, N64Pattern.METALLIC)
         ctx.pop()
 
-        // Big cheeky N64 3D eyes
+        // Big cheeky N64 3D eyes with organic blinking!
         ctx.push()
         ctx.translate(0f, 0.26f, 0.64f)
-        drawGooglyEyes3D(ctx, spacing = 0.42f * eyeScale, radius = 0.20f * eyeScale, mood = EyeMood.CHEEKY, lidColor = GlColor.VelvetPurple)
+        drawGooglyEyes3D(ctx, spacing = 0.42f * eyeScale, radius = 0.20f * eyeScale, mood = EyeMood.CHEEKY, lidColor = GlColor.VelvetPurple, timeSec = timeSec)
         ctx.pop()
         ctx.pop()
     }
@@ -426,10 +578,14 @@ object N64CharacterRigs {
                     ctx.drawMesh(ctx.meshes.cylinder, GlColor.Brass, GlColor.Gold, 0.9f)
                     ctx.pop()
                 }
-                // Furious boss eyes
+                // Furious boss eyes + chattering gold-tooth jaw!
                 ctx.push()
                 ctx.translate(0f, 0.30f, 0.90f)
-                drawGooglyEyes3D(ctx, spacing = 0.56f * eyeScale, radius = 0.24f * eyeScale, mood = EyeMood.ANGRY)
+                drawGooglyEyes3D(ctx, spacing = 0.56f * eyeScale, radius = 0.24f * eyeScale, mood = EyeMood.ANGRY, lidColor = bellyCol, timeSec = timeSec)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, -0.18f, 0.86f)
+                drawHingedJaw3D(ctx, jawColor = GlColor.Brass, width = 0.68f, openDeg = 10f + abs(sin(timeSec * 6.5f)) * 20f, hasGoldTooth = true)
                 ctx.pop()
             }
 
@@ -478,7 +634,11 @@ object N64CharacterRigs {
                 }
                 ctx.push()
                 ctx.translate(0f, 0.58f, 0.78f)
-                drawGooglyEyes3D(ctx, spacing = 0.48f * eyeScale, radius = 0.22f * eyeScale, mood = EyeMood.DEADPAN_CYNICAL, lidColor = GlColor.VelvetPurple)
+                drawGooglyEyes3D(ctx, spacing = 0.48f * eyeScale, radius = 0.22f * eyeScale, mood = EyeMood.DEADPAN_CYNICAL, lidColor = GlColor.VelvetPurple, timeSec = timeSec)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, 0.08f, 0.76f)
+                drawHingedJaw3D(ctx, jawColor = GlColor.Brass, width = 0.54f, openDeg = 8f + abs(sin(timeSec * 5.2f)) * 18f)
                 ctx.pop()
             }
 
@@ -517,7 +677,11 @@ object N64CharacterRigs {
                 }
                 ctx.push()
                 ctx.translate(0f, 0.12f, 0.52f)
-                drawGooglyEyes3D(ctx, spacing = 0.48f * eyeScale, radius = 0.21f * eyeScale, mood = EyeMood.ANGRY)
+                drawGooglyEyes3D(ctx, spacing = 0.48f * eyeScale, radius = 0.21f * eyeScale, mood = EyeMood.ANGRY, lidColor = GlColor.VelvetPurple, timeSec = timeSec)
+                ctx.pop()
+                ctx.push()
+                ctx.translate(0f, -0.26f, 0.44f)
+                drawHingedJaw3D(ctx, jawColor = GlColor.VelvetPurple, width = 0.58f, openDeg = 12f + abs(sin(timeSec * 8f)) * 18f, hasGoldTooth = true)
                 ctx.pop()
             }
         }

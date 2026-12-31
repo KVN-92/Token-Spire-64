@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +62,7 @@ import com.example.ui.components.CurvedCrtFrame
 import com.example.ui.components.MenuSfxStyle
 import com.example.ui.components.N64ArcadeButton
 import com.example.ui.components.N64BeveledPanel
+import com.example.ui.components.N64CharacterPortrait
 import com.example.ui.components.N64DialogueBanner
 import com.example.ui.components.N64MarqueePlaque
 import com.example.ui.theme.ChompingBombRed
@@ -133,22 +135,23 @@ fun CabinetGameplayScreen(
                     when (warden) {
                         EliteWarden.BARON_VON_FLIPPER -> {
                             eliteGlitchActive = true
-                            eliteBannerText = "MONOCLE STATIC BURST! Aim through the snow!"
+                            eliteBannerText = "\"${warden.sabotageQuip}\""
                         }
                         EliteWarden.SIR_QUACKS_A_LOT -> {
                             eliteShieldActive = true
-                            eliteBannerText = "ARMORED TIN WAVE! Extra armor active!"
+                            eliteBannerText = "\"${warden.sabotageQuip}\""
                         }
                         EliteWarden.PUCK_ZILLA_64 -> {
                             eliteGlitchActive = true
                             eliteShieldActive = true
-                            eliteBannerText = "TURBO ICE OVERCLOCK! Watch out!"
+                            eliteBannerText = "\"${warden.sabotageQuip}\""
                         }
                         EliteWarden.CAPTAIN_SLAM_DUNK -> {
                             eliteReversedActive = true
-                            eliteBannerText = "REVERSE-JAM MIRROR! Controls flipped!"
+                            eliteBannerText = "\"${warden.sabotageQuip}\""
                         }
                     }
+                    N64SoundEngine.playVoiceDialogue(warden.voiceSpeaker, 3)
                     N64SoundEngine.playBossMorphGlitch()
                 }
             }
@@ -163,20 +166,22 @@ fun CabinetGameplayScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .displayCutoutPadding()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        // Top Bezel Strip with Conker-style Context-Sensitive Bulb & 48dp+ Pause Button
+        // Top Bezel Strip with Conker-style Context-Sensitive Bulb & Pause (leaves room for floating Mute/Wrench)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 4.dp)
+                .padding(end = 96.dp, bottom = 4.dp)
         ) {
             Surface(
                 color = if (active.isElite) Color(0xFF471A14) else N64ShelfViolet,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.5.dp, if (active.isElite) TikiJungleOrange else CollectibleTokenGold)
+                border = BorderStroke(1.5.dp, if (active.isElite) TikiJungleOrange else CollectibleTokenGold),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +199,8 @@ fun CabinetGameplayScreen(
                         else if (active.isElite) "ELITE: ${active.gameType.title.uppercase()}"
                         else active.gameType.title.uppercase(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmPaperCream
+                        color = WarmPaperCream,
+                        maxLines = 1
                     )
                 }
             }
@@ -214,7 +220,7 @@ fun CabinetGameplayScreen(
             }
         }
 
-        // Compact Live 3D Elite Mini-Boss Warden Strip during Elite Encounters!
+        // Compact Live Elite Mini-Boss Warden Face + Dialogue Strip during Elite Encounters!
         if (active.isElite && active.warden != null) {
             N64BeveledPanel(
                 borderColor = if (eliteGlitchActive || eliteReversedActive || eliteShieldActive) ChompingBombRed else TikiJungleOrange,
@@ -222,23 +228,12 @@ fun CabinetGameplayScreen(
                 modifier = Modifier.padding(bottom = 4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.5.dp, TikiJungleOrange, RoundedCornerShape(10.dp))
-                    ) {
-                        N64GlViewport(modifier = Modifier.fillMaxSize()) { ctx, t, aspect ->
-                            N64SceneRenderers.renderEliteWardenSpotlight(
-                                ctx = ctx,
-                                warden = active.warden,
-                                sabotageActive = eliteGlitchActive || eliteReversedActive || eliteShieldActive,
-                                timeSec = t,
-                                aspect = aspect,
-                                eyeScale = tuning.googlyEyeScale
-                            )
-                        }
-                    }
+                    N64CharacterPortrait(
+                        speaker = active.warden.voiceSpeaker,
+                        isTalking = eliteGlitchActive || eliteReversedActive || eliteShieldActive,
+                        eyeScale = tuning.googlyEyeScale,
+                        sizeDp = 44.dp
+                    )
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -250,7 +245,7 @@ fun CabinetGameplayScreen(
                             text = eliteBannerText,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (eliteGlitchActive || eliteReversedActive || eliteShieldActive) ChompingBombRed else WarmPaperCream,
-                            maxLines = 1
+                            maxLines = 2
                         )
                     }
                 }
@@ -411,12 +406,14 @@ fun MascotBossArenaScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .displayCutoutPadding()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
-            // Live 3D Mascot-Machine Boss Header + 3 Phase Bars
+            // Live 3D Mascot-Machine Boss Header + 3 Phase Bars (leaves room for top-right floating HUD)
             N64BeveledPanel(
                 borderColor = ChompingBombRed,
-                contentPadding = PaddingValues(8.dp)
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                modifier = Modifier.padding(end = 96.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -426,9 +423,9 @@ fun MascotBossArenaScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(2.dp, CollectibleTokenGold, RoundedCornerShape(12.dp))
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(2.dp, CollectibleTokenGold, RoundedCornerShape(10.dp))
                         ) {
                             N64GlViewport(modifier = Modifier.fillMaxSize()) { ctx, t, aspect ->
                                 N64SceneRenderers.renderBossSpotlight(
@@ -442,17 +439,19 @@ fun MascotBossArenaScreen(
                                 )
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "${boss.bossName.uppercase()} (PHASE ${phaseIndex + 1}/3)",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = CollectibleTokenGold
+                                text = "${boss.bossName.uppercase()} (P${phaseIndex + 1}/3)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = CollectibleTokenGold,
+                                maxLines = 1
                             )
                             Text(
-                                text = "MORPHED: ${currentGame.title} • ${bossClockLeft.toInt()}s",
+                                text = "${currentGame.shortCode} • ${bossClockLeft.toInt()}s",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (bossShieldActive) KazooElectricCyan else WarmPaperCream
+                                color = if (bossShieldActive) KazooElectricCyan else WarmPaperCream,
+                                maxLines = 1
                             )
                         }
                     }
@@ -473,19 +472,19 @@ fun MascotBossArenaScreen(
                     trackColor = N64NightIndigo,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
+                        .height(7.dp)
                 )
             }
 
             Spacer(Modifier.height(4.dp))
             N64DialogueBanner(
                 speakerName = boss.bossName,
-                speaker = VoiceSpeaker.BOSS_MASCOT,
+                speaker = boss.voiceSpeaker,
                 line = activeTaunt,
                 accentColor = ChompingBombRed,
                 eyeScale = tuning.googlyEyeScale
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
 
             CurvedCrtFrame(
                 scanlineIntensity = tuning.crtScanlineIntensity,
@@ -674,6 +673,34 @@ private fun MountArcadeGame(
             tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
             reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
         )
+        ArcadeGameType.ARCADE_HOPPER -> ArcadeHopperGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
+        ArcadeGameType.FRUIT_SLICE -> FruitSliceGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
+        ArcadeGameType.PLINKO_DROP -> PlinkoDropGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
+        ArcadeGameType.RING_TOSS -> RingTossGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
+        ArcadeGameType.KEY_MASTER -> KeyMasterGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
+        ArcadeGameType.ARCADE_FISHING -> ArcadeFishingGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
+        ArcadeGameType.LASER_DODGE -> LaserDodgeGame(
+            tuning, modifiers, zoneDifficulty, mutator, targetScore, isPaused, isElite, bossMode,
+            reversedControls, bossShieldActive, onScoreDelta, onGoldenTicketCaught, onRoundComplete
+        )
     }
 }
 
@@ -691,7 +718,7 @@ private fun RarewarePauseDialog(
         },
         text = {
             Text(
-                text = "Clink says: 'Tip: Tap the top-bar Wrench icon mid-game to tweak physics for any of our 13 cabinets or turn on God Mode. I won't snitch.'",
+                text = "Clink says: 'Tip: Tap the corner Wrench icon mid-game to tweak physics for any of our 20 cabinets or turn on God Mode. I won't snitch.'",
                 style = MaterialTheme.typography.bodyMedium,
                 color = WarmPaperCream
             )

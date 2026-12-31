@@ -41,7 +41,22 @@ enum class VoiceSpeaker(
     RACCOON_SHADY(295.0, 95.0, 50, 0),
     TALKING_PROP(485.0, 155.0, 46, 1),
     CABINET_GOOGLY(510.0, 135.0, 45, 2),
-    BOSS_MASCOT(140.0, 68.0, 76, 3)
+    BOSS_MASCOT(140.0, 68.0, 76, 3),
+
+    // 5 Friendly Rareware-style Arcade NPCs
+    BARNABY_BEAR(192.0, 48.0, 64, 0),
+    PIP_FOX(615.0, 140.0, 44, 0),
+    TOBY_TOAD(228.0, 58.0, 68, 0),
+    MIMI_OWL(515.0, 112.0, 56, 0),
+    SPARKS_FUSE(690.0, 195.0, 42, 1),
+
+    // Individual Zone Bosses & Elite Wardens
+    BOSS_BUMPER_BELLY(138.0, 62.0, 78, 3),
+    BOSS_GRABBY_PAWS(176.0, 95.0, 82, 3),
+    WARDEN_FLIPPER(255.0, 75.0, 58, 1),
+    WARDEN_QUACKS(465.0, 160.0, 48, 0),
+    WARDEN_PUCKZILLA(162.0, 54.0, 70, 3),
+    WARDEN_SLAMDUNK(312.0, 104.0, 54, 0)
 }
 
 /**
@@ -438,6 +453,18 @@ object N64SoundEngine {
         }
     }
 
+    /** Multi-syllable Banjo-Kazooie / Conker rapid voice chatter burst! */
+    fun playVoiceDialogue(speaker: VoiceSpeaker, syllables: Int = 3) {
+        if (isMuted || sfxVolume <= 0.02f) return
+        scope.launch {
+            repeat(syllables.coerceIn(1, 6)) { i ->
+                playVoiceGrunt(speaker, i)
+                delay((speaker.durationMs + 18).toLong())
+            }
+        }
+    }
+
+    fun playJumpBoing() = playToneSweep(215.0, 620.0, 92, squareMix = 0.28)
     fun playPaddleBounce() = playToneSweep(350.0, 590.0, 52, squareMix = 0.30)
     fun playBrickChomp() = playWoodXyloChime(doubleArrayOf(523.25, 783.99), 34)
     fun playExplosion() = playNoiseBurst(140, lowFreqBoom = 105.0)

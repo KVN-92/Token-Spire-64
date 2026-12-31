@@ -38,6 +38,9 @@ import com.example.gl3d.N64Pattern
 import com.example.model.ComputedSynergyModifiers
 import com.example.model.EliteMutator
 import com.example.model.GameTuningConfig
+import com.example.physics.FixedTimestepLoop
+import com.example.physics.N64PhysicsSolvers
+import com.example.physics.RigidBody3D
 import com.example.ui.components.N64ArcadeButton
 import com.example.ui.theme.CollectibleTokenGold
 import com.example.ui.theme.KazooElectricCyan
@@ -47,12 +50,12 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.random.Random
 
-private data class PinBall(var x: Float, var y: Float, var vx: Float, var vy: Float)
+private data class PinBallSnap(val x: Float, val y: Float)
 private data class PinBumper(val x: Float, val y: Float, val color: GlColor, var flash: Float = 0f)
 private data class DropTarget(val x: Float, val y: Float, var down: Boolean = false)
 
 private class PinballRenderSnapshot {
-    @Volatile var balls: List<PinBall> = emptyList()
+    @Volatile var balls: List<PinBallSnap> = emptyList()
     @Volatile var bumpers: List<PinBumper> = emptyList()
     @Volatile var targets: List<DropTarget> = emptyList()
     @Volatile var leftFlipTimer: Float = 0f
@@ -63,8 +66,7 @@ private class PinballRenderSnapshot {
 }
 
 /**
- * 7. BUMPER-CASTLE PINBALL (Real-Time OpenGL ES 2.0 3D Pinball Table!)
- * Tap Left/Right flippers, smash 3D Mushroom Bumpers & Drop-Targets to unlock MULTIBALL!
+ * 7. BUMPER-CASTLE PINBALL (120Hz Rigid-Body Bumper & Swept-Flipper Solver + Warm Rareware Castle Table!)
  */
 @Composable
 fun PinballTableGame(
@@ -96,12 +98,13 @@ fun PinballTableGame(
     var ticketY by remember { mutableFloatStateOf(0.52f) }
     var ticketActive by remember { mutableIntStateOf(1) }
 
-    val balls = remember { mutableListOf<PinBall>() }
+    val physicsLoop = remember { FixedTimestepLoop() }
+    val balls = remember { mutableListOf<RigidBody3D>() }
     val bumpers = remember {
         mutableListOf(
-            PinBumper(0.32f, 0.30f, GlColor.Magenta),
-            PinBumper(0.68f, 0.30f, GlColor.Cyan),
-            PinBumper(0.50f, 0.43f, GlColor.Orange)
+            PinBumper(0.32f, 0.30f, GlColor.KazooieRed),
+            PinBumper(0.68f, 0.30f, GlColor.BanjoCobalt),
+            PinBumper(0.50f, 0.43f, GlColor.JiggyGold)
         )
     }
     val targets = remember {
@@ -116,16 +119,18 @@ fun PinballTableGame(
     val mirrorFlip = reversedControls || mutator == EliteMutator.MIRROR_CIRCUIT
 
     fun launchBall(extraSpread: Float = 0f) {
-        balls += PinBall(
+        balls += RigidBody3D(
             x = (0.5f + extraSpread * 0.18f).coerceIn(0.2f, 0.8f),
-            y = 0.72f,
-            vx = (Random.nextFloat() - 0.5f) * 0.7f + extraSpread * 0.3f,
-            vy = -1.18f
+            z = 0.70f,
+            vx = (Random.nextFloat() - 0.5f) * 0.65f + extraSpread * 0.3f,
+            vz = -1.18f,
+            radius = 0.036f,
+            restitution = 0.90f
         )
     }
 
     fun syncSnap() {
-        snap.balls = balls.map { it.copy() }
+        snap.balls = balls.map { PinBallSnap(it.x, it.z) }
         snap.bumpers = bumpers.map { it.copy() }
         snap.targets = targets.map { it.copy() }
         snap.leftFlipTimer = leftFlipTimer
@@ -150,13 +155,13 @@ fun PinballTableGame(
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         val reach = (0.28f * modifiers.paddleAndReachScale).coerceIn(0.22f, 0.42f)
         balls.forEach { b ->
-            val inFlipZone = b.y in 0.74f..0.93f && ((isLeft && b.x < 0.50f + reach * 0.25f) || (!isLeft && b.x > 0.50f - reach * 0.25f))
+            val inFlipZone = b.z in 0.74f..0.93f && ((isLeft && b.x < 0.50f + reach * 0.25f) || (!isLeft && b.x > 0.50f - reach * 0.25f))
             if (inFlipZone) {
-                b.vy = -(1.15f + Random.nextFloat() * 0.28f) * tuning.pinballBumperBounce
-                b.vx = (if (isLeft) 0.42f else -0.42f) + (b.x - 0.5f) * 1.1f
+                b.vz = -(1.18f + Random.nextFloat() * 0.26f) * tuning.pinballBumperBounce
+                b.vx = (if (isLeft) 0.42f else -0.42f) + (b.x - 0.5f) * 1.15f
                 score += 25
                 onScoreDelta?.invoke(25)
-                fx.emitHit((b.x - 0.5f) * 7.0f, 0.45f, (b.y - 0.5f) * 12.2f, GlColor.Gold, "+25 FLIP!", CollectibleTokenGold, b.x, b.y, shake = 0.09f, count = 7)
+                fx.emitHit((b.x - 0.5f) * 7.0f, 0.45f, (b.z - 0.5f) * 12.2f, GlColor.Gold, "+25 FLIP!", CollectibleTokenGold, b.x, b.z, shake = 0.09f, count = 7)
                 N64SoundEngine.playSkeePocket()
             }
         }
@@ -164,6 +169,7 @@ fun PinballTableGame(
 
     LaunchedEffect(isPaused) {
         if (isPaused) return@LaunchedEffect
+        physicsLoop.reset()
         var lastNanos = 0L
         var ticketRespawn = 0f
         while (true) {
@@ -172,7 +178,7 @@ fun PinballTableGame(
                 val rawDt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.045f)
                 lastNanos = now
                 fx.step(rawDt)
-                val dt = rawDt * tuning.globalGameSpeed *
+                val scaledDt = rawDt * tuning.globalGameSpeed *
                     (if (mutator == EliteMutator.HYPER_OVERCLOCK) 1.24f else 1f) *
                     (if (modifiers.slowMoActive) 0.72f else 1f) *
                     (if (bossMode) tuning.bossOverdriveSpeedMult else 1f)
@@ -190,7 +196,7 @@ fun PinballTableGame(
                 bumpers.forEach { if (it.flash > 0f) it.flash = (it.flash - rawDt * 4f).coerceAtLeast(0f) }
 
                 if (ticketActive == 0) {
-                    ticketRespawn -= dt
+                    ticketRespawn -= scaledDt
                     if (ticketRespawn <= 0f) {
                         ticketActive = 1
                         ticketX = Random.nextDouble(0.24, 0.76).toFloat()
@@ -198,87 +204,111 @@ fun PinballTableGame(
                     }
                 }
 
-                val gravity = 1.28f * tuning.pinballGravityScale * (if (isElite) 1.12f else 1.0f)
-                val iter = balls.iterator()
-                while (iter.hasNext()) {
-                    val b = iter.next()
-                    b.vy += gravity * dt
-                    b.x += b.vx * dt
-                    b.y += b.vy * dt
+                val gravity = 1.25f * tuning.pinballGravityScale * (if (isElite) 1.12f else 1.0f)
+                physicsLoop.advance(scaledDt) { dt ->
+                    val iter = balls.iterator()
+                    while (iter.hasNext()) {
+                        val b = iter.next()
+                        b.vz += gravity * dt
+                        b.x += b.vx * dt
+                        b.z += b.vz * dt
 
-                    if (b.x < 0.08f) { b.x = 0.08f; b.vx = abs(b.vx) * 0.9f }
-                    if (b.x > 0.92f) { b.x = 0.92f; b.vx = -abs(b.vx) * 0.9f }
-                    if (b.y < 0.06f) { b.y = 0.06f; b.vy = abs(b.vy) * 0.9f }
+                        if (b.x < 0.08f) { b.x = 0.08f; b.vx = abs(b.vx) * 0.88f }
+                        if (b.x > 0.92f) { b.x = 0.92f; b.vx = -abs(b.vx) * 0.88f }
+                        if (b.z < 0.06f) { b.z = 0.06f; b.vz = abs(b.vz) * 0.88f }
 
-                    // Slanted funnel walls above flippers
-                    if (b.y in 0.72f..0.85f && (b.x < 0.18f || b.x > 0.82f)) {
-                        b.vx += if (b.x < 0.18f) 1.6f * dt else -1.6f * dt
-                    }
+                        // Solid slanted funnel guide rails into flippers!
+                        N64PhysicsSolvers.solveCircleSegmentImpulse(b, 0.08f, 0.73f, 0.24f, 0.85f, thickness = 0.018f, restitution = 0.65f)
+                        N64PhysicsSolvers.solveCircleSegmentImpulse(b, 0.92f, 0.73f, 0.76f, 0.85f, thickness = 0.018f, restitution = 0.65f)
 
-                    // 3D Mushroom Bumpers
-                    bumpers.forEach { bmp ->
-                        val dx = b.x - bmp.x
-                        val dy = b.y - bmp.y
-                        val dist = hypot(dx, dy)
-                        if (dist < 0.095f && dist > 0.001f) {
-                            val nx = dx / dist
-                            val ny = dy / dist
-                            val kick = 0.98f * tuning.pinballBumperBounce
-                            b.vx = nx * kick
-                            b.vy = ny * kick
-                            b.x = bmp.x + nx * 0.10f
-                            b.y = bmp.y + ny * 0.10f
-                            bmp.flash = 1.0f
-                            if (!(bossShieldActive && Random.nextFloat() < 0.25f)) {
-                                score += 65
-                                onScoreDelta?.invoke(65)
-                                fx.emitHit((bmp.x - 0.5f) * 7.0f, 0.55f, (bmp.y - 0.5f) * 12.2f, bmp.color, "+65 BOING!", CollectibleTokenGold, bmp.x, bmp.y, shake = 0.14f, count = 10)
+                        // Swept articulated 3D flipper collision segments!
+                        val lTipZ = if (leftFlipTimer > 0f) 0.79f else 0.88f
+                        val rTipZ = if (rightFlipTimer > 0f) 0.79f else 0.88f
+                        N64PhysicsSolvers.solveCircleSegmentImpulse(
+                            b, 0.24f, 0.85f, 0.44f, lTipZ,
+                            segVelX = 0.12f,
+                            segVelZ = if (leftFlipTimer > 0f) -1.25f * tuning.pinballBumperBounce else 0f,
+                            thickness = 0.022f,
+                            restitution = 0.88f
+                        )
+                        N64PhysicsSolvers.solveCircleSegmentImpulse(
+                            b, 0.76f, 0.85f, 0.56f, rTipZ,
+                            segVelX = -0.12f,
+                            segVelZ = if (rightFlipTimer > 0f) -1.25f * tuning.pinballBumperBounce else 0f,
+                            thickness = 0.022f,
+                            restitution = 0.88f
+                        )
+
+                        // 3D Mushroom Bumpers with static-pin impulse & kick boost!
+                        bumpers.forEach { bmp ->
+                            if (N64PhysicsSolvers.solveCircleStaticPinImpulse(
+                                    ball = b,
+                                    pinX = bmp.x,
+                                    pinZ = bmp.y,
+                                    pinRadius = 0.064f,
+                                    restitution = 0.92f,
+                                    kickBoost = 0.42f * tuning.pinballBumperBounce
+                                )
+                            ) {
+                                bmp.flash = 1.0f
+                                if (!(bossShieldActive && Random.nextFloat() < 0.25f)) {
+                                    score += 65
+                                    onScoreDelta?.invoke(65)
+                                    fx.emitHit((bmp.x - 0.5f) * 7.0f, 0.55f, (bmp.y - 0.5f) * 12.2f, bmp.color, "+65 BOING!", CollectibleTokenGold, bmp.x, bmp.y, shake = 0.14f, count = 10)
+                                }
+                                N64SoundEngine.playSkeePocket()
                             }
-                            N64SoundEngine.playSkeePocket()
+                        }
+
+                        // Top Drop-Targets -> Trigger MULTIBALL when all 3 knocked down!
+                        targets.forEach { tg ->
+                            if (!tg.down && hypot(b.x - tg.x, b.z - tg.y) < 0.085f) {
+                                tg.down = true
+                                b.vz = abs(b.vz).coerceAtLeast(0.4f)
+                                score += 110
+                                onScoreDelta?.invoke(110)
+                                fx.emitHit((tg.x - 0.5f) * 7.0f, 0.55f, (tg.y - 0.5f) * 12.2f, GlColor.GlitchLime, "TARGET +110!", KazooElectricCyan, tg.x, tg.y + 0.08f, shake = 0.13f, count = 10)
+                                N64SoundEngine.playBrickChomp()
+                            }
+                        }
+                        if (targets.all { it.down }) {
+                            targets.forEach { it.down = false }
+                            score += 240
+                            onScoreDelta?.invoke(240)
+                            fx.emitJackpotConfetti(0f, 1.0f, -2.0f, "MULTIBALL +240!!", 0.5f, 0.28f)
+                            N64SoundEngine.playSpecialBlast()
+                            if (balls.size < 4) launchBall(0.4f)
+                        }
+
+                        // Mid-table Floating Golden Ticket
+                        if (ticketActive == 1 && hypot(b.x - ticketX, b.z - ticketY) < 0.095f + modifiers.ticketMagnetRadius * 0.25f) {
+                            ticketActive = 0
+                            ticketRespawn = 3.2f
+                            goldenTickets += 1
+                            score += 120
+                            onScoreDelta?.invoke(120)
+                            onGoldenTicketCaught?.invoke()
+                            fx.emitJackpotConfetti((ticketX - 0.5f) * 7.0f, 0.8f, (ticketY - 0.5f) * 12.2f, "+1 TICKET!", ticketX, ticketY)
+                            N64SoundEngine.playGoldenTicketCatch()
+                        }
+
+                        // Center drain check
+                        if (b.z > 0.96f) {
+                            if (shieldsLeft > 0 || tuning.godMode) {
+                                if (!tuning.godMode) shieldsLeft -= 1
+                                b.z = 0.78f
+                                b.vz = -1.18f
+                                N64SoundEngine.playPaddleBounce()
+                            } else {
+                                iter.remove()
+                            }
                         }
                     }
 
-                    // Top Drop-Targets -> Trigger MULTIBALL when all 3 knocked down!
-                    targets.forEach { tg ->
-                        if (!tg.down && hypot(b.x - tg.x, b.y - tg.y) < 0.085f) {
-                            tg.down = true
-                            b.vy = abs(b.vy)
-                            score += 110
-                            onScoreDelta?.invoke(110)
-                            fx.emitHit((tg.x - 0.5f) * 7.0f, 0.55f, (tg.y - 0.5f) * 12.2f, GlColor.GlitchLime, "TARGET +110!", KazooElectricCyan, tg.x, tg.y + 0.08f, shake = 0.13f, count = 10)
-                            N64SoundEngine.playBrickChomp()
-                        }
-                    }
-                    if (targets.all { it.down }) {
-                        targets.forEach { it.down = false }
-                        score += 240
-                        onScoreDelta?.invoke(240)
-                        fx.emitJackpotConfetti(0f, 1.0f, -2.0f, "MULTIBALL +240!!", 0.5f, 0.28f)
-                        N64SoundEngine.playSpecialBlast()
-                        if (balls.size < 4) launchBall(0.4f)
-                    }
-
-                    // Mid-table Floating Golden Ticket
-                    if (ticketActive == 1 && hypot(b.x - ticketX, b.y - ticketY) < 0.095f + modifiers.ticketMagnetRadius * 0.25f) {
-                        ticketActive = 0
-                        ticketRespawn = 3.2f
-                        goldenTickets += 1
-                        score += 120
-                        onScoreDelta?.invoke(120)
-                        onGoldenTicketCaught?.invoke()
-                        fx.emitJackpotConfetti((ticketX - 0.5f) * 7.0f, 0.8f, (ticketY - 0.5f) * 12.2f, "+1 TICKET!", ticketX, ticketY)
-                        N64SoundEngine.playGoldenTicketCatch()
-                    }
-
-                    // Center drain check
-                    if (b.y > 0.96f) {
-                        if (shieldsLeft > 0 || tuning.godMode) {
-                            if (!tuning.godMode) shieldsLeft -= 1
-                            b.y = 0.80f
-                            b.vy = -1.18f
-                            N64SoundEngine.playPaddleBounce()
-                        } else {
-                            iter.remove()
+                    // Pinball-to-pinball elastic multiball collisions!
+                    for (i in 0 until balls.size) {
+                        for (j in i + 1 until balls.size) {
+                            N64PhysicsSolvers.solveCircleCircleImpulse(balls[i], balls[j], restitution = 0.92f)
                         }
                     }
                 }
@@ -320,7 +350,7 @@ fun PinballTableGame(
 
                 val (shx, shy) = fx.shakeOffset(t)
                 ctx.beginFrame(
-                    clearColor = GlColor(0.06f, 0.03f, 0.16f),
+                    clearColor = GlColor(0.20f, 0.12f, 0.10f),
                     timeSec = t,
                     aspect = aspect,
                     fovY = 46f,
@@ -330,36 +360,37 @@ fun PinballTableGame(
                     centerX = shx * 0.5f,
                     centerY = shy * 0.4f,
                     centerZ = 0.6f,
-                    fogColor = GlColor(0.11f, 0.05f, 0.25f),
-                    fogStart = 12f,
-                    fogEnd = 30f
+                    fogColor = GlColor(0.32f, 0.20f, 0.15f),
+                    fogStart = 13f,
+                    fogEnd = 34f
                 )
+                ctx.setPointLight(0, 0f, 3.0f, -2.0f, GlColor.WarmLantern, radius = 9.5f)
+                ctx.setPointLight(1, 0f, 2.2f, 3.8f, GlColor.BanjoCobalt, radius = 7.0f)
 
-                // Slanted 3D Pinball Playfield + Castle Backboard Arch & Chrome Side Rails
+                // Slanted 3D Storybook Castle Pinball Table + Brass Arch & Timber Side Rails
                 ctx.push()
                 ctx.translate(0f, -0.35f, 0f)
                 ctx.scale(boardW + 0.5f, 0.5f, boardL + 0.6f)
-                ctx.drawMesh(ctx.meshes.box, GlColor(0.13f, 0.07f, 0.32f), GlColor.Cyan, 0.4f, N64Pattern.MALL_CARPET)
+                ctx.drawMesh(ctx.meshes.box, GlColor.HoneyOak, GlColor.Gold, 0.45f, N64Pattern.WOODGRAIN)
                 ctx.pop()
                 ctx.push()
                 ctx.translate(0f, 0.9f, -(boardL * 0.5f + 0.45f))
                 ctx.scale(boardW + 1.0f, 2.2f, 0.45f)
-                ctx.drawMesh(ctx.meshes.box, GlColor(0.55f, 0.24f, 0.38f), GlColor.Gold, 0.45f, N64Pattern.BRICK_WALL)
+                ctx.drawMesh(ctx.meshes.box, GlColor.Terracotta, GlColor.Gold, 0.45f, N64Pattern.BRICK_WALL)
                 ctx.pop()
                 ctx.push()
                 ctx.translate(0f, 0.9f, -(boardL * 0.5f + 0.25f))
                 ctx.scale(boardW * 0.56f, 2.4f, 0.55f)
-                ctx.drawMesh(ctx.meshes.archRib, GlColor.Gold, GlColor.Cream, 0.9f, N64Pattern.METALLIC)
+                ctx.drawMesh(ctx.meshes.archRib, GlColor.Brass, GlColor.WarmLantern, 0.9f, N64Pattern.HONEYCOMB_BRASS)
                 ctx.pop()
                 for (side in listOf(-1f, 1f)) {
                     ctx.push()
                     ctx.translate(side * (boardW * 0.5f + 0.2f), 0.15f, 0f)
                     ctx.scale(0.32f, 0.6f, boardL + 0.6f)
-                    ctx.drawMesh(ctx.meshes.box, GlColor.Gold, GlColor.Magenta, 0.9f, N64Pattern.METALLIC)
+                    ctx.drawMesh(ctx.meshes.box, GlColor.Brass, GlColor.WarmLantern, 0.9f, N64Pattern.METALLIC)
                     ctx.pop()
                 }
 
-                // 3 Glowing 3D Mushroom Bumpers + Grounded Contact Shadows
                 snap.bumpers.forEach { bmp ->
                     val bx = toWx(bmp.x); val bz = toWz(bmp.y)
                     ctx.drawContactShadow(bx, -0.07f, bz, 0.88f, 0.88f, 0.56f)
@@ -370,7 +401,6 @@ fun PinballTableGame(
                     ctx.pop()
                 }
 
-                // 3 Top Drop-Targets
                 snap.targets.forEach { tg ->
                     ctx.push()
                     ctx.translate(toWx(tg.x), if (tg.down) -0.05f else 0.30f, toWz(tg.y))
@@ -379,7 +409,6 @@ fun PinballTableGame(
                     ctx.pop()
                 }
 
-                // Floating 3D Golden Ticket + Contact Shadow
                 if (snap.ticketActive) {
                     val tx = toWx(snap.ticketX); val tz = toWz(snap.ticketY)
                     ctx.drawContactShadow(tx, -0.07f, tz, 0.45f, 0.45f, 0.44f)
@@ -390,14 +419,14 @@ fun PinballTableGame(
                     ctx.pop()
                 }
 
-                // Left & Right Articulated 3D Flippers!
+                // Left & Right Articulated 3D Brass Flippers!
                 val lAngle = if (snap.leftFlipTimer > 0f) 32f else -24f
                 ctx.push()
                 ctx.translate(toWx(0.24f), 0.22f, toWz(0.85f))
                 ctx.rotate(lAngle, 0f, 1f, 0f)
                 ctx.translate(0.75f, 0f, 0f)
                 ctx.scale(1.65f, 0.34f, 0.36f)
-                ctx.drawMesh(ctx.meshes.box, GlColor.Gold, GlColor.Cream, 1.0f, N64Pattern.METALLIC)
+                ctx.drawMesh(ctx.meshes.box, GlColor.JiggyGold, GlColor.Cream, 1.0f, N64Pattern.METALLIC)
                 ctx.pop()
 
                 val rAngle = if (snap.rightFlipTimer > 0f) -32f else 24f
@@ -406,10 +435,9 @@ fun PinballTableGame(
                 ctx.rotate(rAngle, 0f, 1f, 0f)
                 ctx.translate(-0.75f, 0f, 0f)
                 ctx.scale(1.65f, 0.34f, 0.36f)
-                ctx.drawMesh(ctx.meshes.box, GlColor.Gold, GlColor.Cream, 1.0f, N64Pattern.METALLIC)
+                ctx.drawMesh(ctx.meshes.box, GlColor.JiggyGold, GlColor.Cream, 1.0f, N64Pattern.METALLIC)
                 ctx.pop()
 
-                // Gleaming Chrome Pinballs + Grounded Contact Shadows
                 snap.balls.forEach { b ->
                     val bx = toWx(b.x); val bz = toWz(b.y)
                     ctx.drawContactShadow(bx, -0.07f, bz, 0.34f, 0.34f, 0.58f)
@@ -425,7 +453,6 @@ fun PinballTableGame(
 
             N64FloatingPopupsOverlay(fx = fx)
 
-            // Dual Chunky Bottom Flipper Controls
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
@@ -452,6 +479,7 @@ fun PinballTableGame(
         }
     }
 }
+
 
 private data class GalleryTarget(
     var x: Float,

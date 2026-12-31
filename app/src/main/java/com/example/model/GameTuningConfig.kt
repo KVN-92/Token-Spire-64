@@ -115,6 +115,41 @@ data class GameTuningConfig(
     val pusherRoundSeconds: Float = 42f,
     val pusherShelfSpeed: Float = 1.0f,
 
+    // 14. 3D Arcade Hopper 64 (Modern)
+    val hopperTargetScore: Int = 850,
+    val hopperRoundSeconds: Float = 38f,
+    val hopperTrafficSpeed: Float = 1.0f,
+
+    // 15. 3D Juicy Fruit-Slice 64 (Modern)
+    val fruitTargetScore: Int = 950,
+    val fruitRoundSeconds: Float = 36f,
+    val fruitTossRate: Float = 1.0f,
+
+    // 16. 3D Plinko-Drop Cascade (Modern)
+    val plinkoTargetScore: Int = 900,
+    val plinkoBallCount: Int = 8,
+    val plinkoPegBounce: Float = 1.0f,
+
+    // 17. 3D Carnival Ring-Toss 64 (Modern)
+    val ringTargetScore: Int = 900,
+    val ringCount: Int = 8,
+    val ringPegSpeed: Float = 1.0f,
+
+    // 18. 3D Key-Master Unlock (Modern)
+    val keyTargetScore: Int = 900,
+    val keyRoundSeconds: Float = 36f,
+    val keySlideSpeed: Float = 1.0f,
+
+    // 19. 3D Reel-Em-In Fishing 64 (Modern)
+    val fishingTargetScore: Int = 900,
+    val fishingRoundSeconds: Float = 40f,
+    val fishingPullStrength: Float = 1.0f,
+
+    // 20. 3D Laser-Vault Dodge (Modern)
+    val laserTargetScore: Int = 950,
+    val laserRoundSeconds: Float = 36f,
+    val laserBeamSpeed: Float = 1.0f,
+
     // Mascot-Machine Bosses & Elite Wardens
     val bossPhaseScoreBase: Int = 750,
     val bossSabotageInterval: Float = 7.5f,
@@ -247,6 +282,41 @@ data class GameTuningConfig(
                 pusherRoundSeconds = d.pusherRoundSeconds,
                 pusherShelfSpeed = d.pusherShelfSpeed
             )
+            ArcadeGameType.ARCADE_HOPPER -> copy(
+                hopperTargetScore = d.hopperTargetScore,
+                hopperRoundSeconds = d.hopperRoundSeconds,
+                hopperTrafficSpeed = d.hopperTrafficSpeed
+            )
+            ArcadeGameType.FRUIT_SLICE -> copy(
+                fruitTargetScore = d.fruitTargetScore,
+                fruitRoundSeconds = d.fruitRoundSeconds,
+                fruitTossRate = d.fruitTossRate
+            )
+            ArcadeGameType.PLINKO_DROP -> copy(
+                plinkoTargetScore = d.plinkoTargetScore,
+                plinkoBallCount = d.plinkoBallCount,
+                plinkoPegBounce = d.plinkoPegBounce
+            )
+            ArcadeGameType.RING_TOSS -> copy(
+                ringTargetScore = d.ringTargetScore,
+                ringCount = d.ringCount,
+                ringPegSpeed = d.ringPegSpeed
+            )
+            ArcadeGameType.KEY_MASTER -> copy(
+                keyTargetScore = d.keyTargetScore,
+                keyRoundSeconds = d.keyRoundSeconds,
+                keySlideSpeed = d.keySlideSpeed
+            )
+            ArcadeGameType.ARCADE_FISHING -> copy(
+                fishingTargetScore = d.fishingTargetScore,
+                fishingRoundSeconds = d.fishingRoundSeconds,
+                fishingPullStrength = d.fishingPullStrength
+            )
+            ArcadeGameType.LASER_DODGE -> copy(
+                laserTargetScore = d.laserTargetScore,
+                laserRoundSeconds = d.laserRoundSeconds,
+                laserBeamSpeed = d.laserBeamSpeed
+            )
         }
     }
 
@@ -366,6 +436,34 @@ data class GameTuningConfig(
         put("pusherTargetScore", pusherTargetScore)
         put("pusherRoundSeconds", pusherRoundSeconds.toDouble())
         put("pusherShelfSpeed", pusherShelfSpeed.toDouble())
+
+        put("hopperTargetScore", hopperTargetScore)
+        put("hopperRoundSeconds", hopperRoundSeconds.toDouble())
+        put("hopperTrafficSpeed", hopperTrafficSpeed.toDouble())
+
+        put("fruitTargetScore", fruitTargetScore)
+        put("fruitRoundSeconds", fruitRoundSeconds.toDouble())
+        put("fruitTossRate", fruitTossRate.toDouble())
+
+        put("plinkoTargetScore", plinkoTargetScore)
+        put("plinkoBallCount", plinkoBallCount)
+        put("plinkoPegBounce", plinkoPegBounce.toDouble())
+
+        put("ringTargetScore", ringTargetScore)
+        put("ringCount", ringCount)
+        put("ringPegSpeed", ringPegSpeed.toDouble())
+
+        put("keyTargetScore", keyTargetScore)
+        put("keyRoundSeconds", keyRoundSeconds.toDouble())
+        put("keySlideSpeed", keySlideSpeed.toDouble())
+
+        put("fishingTargetScore", fishingTargetScore)
+        put("fishingRoundSeconds", fishingRoundSeconds.toDouble())
+        put("fishingPullStrength", fishingPullStrength.toDouble())
+
+        put("laserTargetScore", laserTargetScore)
+        put("laserRoundSeconds", laserRoundSeconds.toDouble())
+        put("laserBeamSpeed", laserBeamSpeed.toDouble())
 
         put("bossPhaseScoreBase", bossPhaseScoreBase)
         put("bossSabotageInterval", bossSabotageInterval.toDouble())
@@ -498,6 +596,34 @@ data class GameTuningConfig(
         checkInt("Coin Pusher", "pusherTargetScore", d.pusherTargetScore, pusherTargetScore)
         checkFloat("Coin Pusher", "pusherRoundSeconds", d.pusherRoundSeconds, pusherRoundSeconds)
         checkFloat("Coin Pusher", "pusherShelfSpeed", d.pusherShelfSpeed, pusherShelfSpeed)
+
+        checkInt("Arcade Hopper", "hopperTargetScore", d.hopperTargetScore, hopperTargetScore)
+        checkFloat("Arcade Hopper", "hopperRoundSeconds", d.hopperRoundSeconds, hopperRoundSeconds)
+        checkFloat("Arcade Hopper", "hopperTrafficSpeed", d.hopperTrafficSpeed, hopperTrafficSpeed)
+
+        checkInt("Fruit Slice", "fruitTargetScore", d.fruitTargetScore, fruitTargetScore)
+        checkFloat("Fruit Slice", "fruitRoundSeconds", d.fruitRoundSeconds, fruitRoundSeconds)
+        checkFloat("Fruit Slice", "fruitTossRate", d.fruitTossRate, fruitTossRate)
+
+        checkInt("Plinko Drop", "plinkoTargetScore", d.plinkoTargetScore, plinkoTargetScore)
+        checkInt("Plinko Drop", "plinkoBallCount", d.plinkoBallCount, plinkoBallCount)
+        checkFloat("Plinko Drop", "plinkoPegBounce", d.plinkoPegBounce, plinkoPegBounce)
+
+        checkInt("Ring Toss", "ringTargetScore", d.ringTargetScore, ringTargetScore)
+        checkInt("Ring Toss", "ringCount", d.ringCount, ringCount)
+        checkFloat("Ring Toss", "ringPegSpeed", d.ringPegSpeed, ringPegSpeed)
+
+        checkInt("Key Master", "keyTargetScore", d.keyTargetScore, keyTargetScore)
+        checkFloat("Key Master", "keyRoundSeconds", d.keyRoundSeconds, keyRoundSeconds)
+        checkFloat("Key Master", "keySlideSpeed", d.keySlideSpeed, keySlideSpeed)
+
+        checkInt("Arcade Fishing", "fishingTargetScore", d.fishingTargetScore, fishingTargetScore)
+        checkFloat("Arcade Fishing", "fishingRoundSeconds", d.fishingRoundSeconds, fishingRoundSeconds)
+        checkFloat("Arcade Fishing", "fishingPullStrength", d.fishingPullStrength, fishingPullStrength)
+
+        checkInt("Laser Dodge", "laserTargetScore", d.laserTargetScore, laserTargetScore)
+        checkFloat("Laser Dodge", "laserRoundSeconds", d.laserRoundSeconds, laserRoundSeconds)
+        checkFloat("Laser Dodge", "laserBeamSpeed", d.laserBeamSpeed, laserBeamSpeed)
 
         checkInt("Bosses & Elites", "bossPhaseScoreBase", d.bossPhaseScoreBase, bossPhaseScoreBase)
         checkFloat("Bosses & Elites", "bossSabotageInterval", d.bossSabotageInterval, bossSabotageInterval)
@@ -634,6 +760,34 @@ data class GameTuningConfig(
                     pusherTargetScore = o.optInt("pusherTargetScore", d.pusherTargetScore),
                     pusherRoundSeconds = o.optDouble("pusherRoundSeconds", d.pusherRoundSeconds.toDouble()).toFloat(),
                     pusherShelfSpeed = o.optDouble("pusherShelfSpeed", d.pusherShelfSpeed.toDouble()).toFloat(),
+
+                    hopperTargetScore = o.optInt("hopperTargetScore", d.hopperTargetScore),
+                    hopperRoundSeconds = o.optDouble("hopperRoundSeconds", d.hopperRoundSeconds.toDouble()).toFloat(),
+                    hopperTrafficSpeed = o.optDouble("hopperTrafficSpeed", d.hopperTrafficSpeed.toDouble()).toFloat(),
+
+                    fruitTargetScore = o.optInt("fruitTargetScore", d.fruitTargetScore),
+                    fruitRoundSeconds = o.optDouble("fruitRoundSeconds", d.fruitRoundSeconds.toDouble()).toFloat(),
+                    fruitTossRate = o.optDouble("fruitTossRate", d.fruitTossRate.toDouble()).toFloat(),
+
+                    plinkoTargetScore = o.optInt("plinkoTargetScore", d.plinkoTargetScore),
+                    plinkoBallCount = o.optInt("plinkoBallCount", d.plinkoBallCount),
+                    plinkoPegBounce = o.optDouble("plinkoPegBounce", d.plinkoPegBounce.toDouble()).toFloat(),
+
+                    ringTargetScore = o.optInt("ringTargetScore", d.ringTargetScore),
+                    ringCount = o.optInt("ringCount", d.ringCount),
+                    ringPegSpeed = o.optDouble("ringPegSpeed", d.ringPegSpeed.toDouble()).toFloat(),
+
+                    keyTargetScore = o.optInt("keyTargetScore", d.keyTargetScore),
+                    keyRoundSeconds = o.optDouble("keyRoundSeconds", d.keyRoundSeconds.toDouble()).toFloat(),
+                    keySlideSpeed = o.optDouble("keySlideSpeed", d.keySlideSpeed.toDouble()).toFloat(),
+
+                    fishingTargetScore = o.optInt("fishingTargetScore", d.fishingTargetScore),
+                    fishingRoundSeconds = o.optDouble("fishingRoundSeconds", d.fishingRoundSeconds.toDouble()).toFloat(),
+                    fishingPullStrength = o.optDouble("fishingPullStrength", d.fishingPullStrength.toDouble()).toFloat(),
+
+                    laserTargetScore = o.optInt("laserTargetScore", d.laserTargetScore),
+                    laserRoundSeconds = o.optDouble("laserRoundSeconds", d.laserRoundSeconds.toDouble()).toFloat(),
+                    laserBeamSpeed = o.optDouble("laserBeamSpeed", d.laserBeamSpeed.toDouble()).toFloat(),
 
                     bossPhaseScoreBase = o.optInt("bossPhaseScoreBase", d.bossPhaseScoreBase),
                     bossSabotageInterval = o.optDouble("bossSabotageInterval", d.bossSabotageInterval.toDouble()).toFloat(),
