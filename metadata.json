@@ -1,0 +1,6 @@
+{
+  "name": "Token Spire",
+  "description": "An N64 mascot-inspired 90s mall arcade roguelite with six playable googly-eyed mini-games, wild relic synergies, rhyming game-morphing bosses, and a live debug tuning studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

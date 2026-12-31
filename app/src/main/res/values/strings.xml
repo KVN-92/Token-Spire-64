@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Token Spire</string>
+    <string name="cd_debug_menu">Open Live Debug and Balance Menu</string>
+    <string name="cd_mute_toggle">Toggle Music and Voice Grunts</string>
+    <string name="cd_hero_banner">Token Spire 90s N64 Mall Arcade Plaza</string>
+    <string name="cd_glitchelda_portrait">Madam Glitchelda CRT Witch-Bot Intercom</string>
+    <string name="cd_pause_game">Pause Arcade Cabinet</string>
+    <string name="cd_back_lobby">Return to Arcade Lobby</string>
+    <string name="lobby_subtitle">N64 Mall Arcade Roguelite</string>
+    <string name="btn_new_run">New Mall Run</string>
+    <string name="btn_resume_run">Resume Mall Run</string>
+    <string name="btn_vip_kiosk">VIP Stamp Kiosk</string>
+    <string name="btn_compendium">Hall of Fame &amp; Relics</string>
+    <string name="btn_insert_quarter">Insert Quarter &amp; Zoom In!</string>
+    <string name="btn_tear_tickets">Tear Off Ticket Strip!</string>
+    <string name="btn_export_txt">Save AI Studio .txt File</string>
+    <string name="btn_copy_clipboard">Copy Spec to Clipboard</string>
+    <string name="btn_share_txt">Share Tuning Spec</string>
+    <string name="btn_reset_all_tuning">Reset All to Factory Defaults</string>
+</resources>
