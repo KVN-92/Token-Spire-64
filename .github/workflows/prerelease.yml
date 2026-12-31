@@ -1,21 +1,21 @@
-name: Pre-Release Test Build & Publish
+name: Auto Build, Test & Publish Release
 
 on:
   push:
-    branches:
-      - main
-      - master
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Optional version tag override (e.g. v0.1.0-alpha.2). Leave blank to use app versionName.'
+        description: 'Optional version tag override (e.g. v0.2.1). Leave blank to auto-version from app versionName.'
         required: false
         default: ''
         type: string
+      prerelease:
+        description: 'Mark this release as a pre-release'
+        required: false
+        default: false
+        type: boolean
       extra_notes:
-        description: 'Optional extra testing notes for this pre-release'
+        description: 'Optional extra release notes'
         required: false
         default: ''
         type: string
@@ -24,12 +24,16 @@ permissions:
   contents: write
 
 concurrency:
-  group: prerelease-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build-and-prerelease:
-    name: Build, Test & Publish Pre-Release APK
+  build-and-release:
+    name: Build, Test & Publish Release APK
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.ref_type == 'tag' ||
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
 
     steps:
@@ -47,25 +51,46 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Resolve Pre-Release Version
+      - name: Resolve Unique Release Version
         id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           if [ -n "${{ github.event.inputs.version_tag }}" ]; then
             RAW="${{ github.event.inputs.version_tag }}"
+            RAW="${RAW#v}"
+            TAG="v${RAW}"
           elif [ "${{ github.ref_type }}" = "tag" ]; then
             RAW="${{ github.ref_name }}"
+            RAW="${RAW#v}"
+            TAG="v${RAW}"
           else
             RAW=$(grep -oE 'versionName[[:space:]]*=[[:space:]]*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
-            RAW="${RAW:-0.1.0-alpha.1}"
+            RAW="${RAW:-0.2.0}"
+            RAW="${RAW#v}"
+            BASE_TAG="v${RAW}"
+            if gh release view "${BASE_TAG}" >/dev/null 2>&1 || git rev-parse -q --verify "refs/tags/${BASE_TAG}" >/dev/null 2>&1; then
+              TAG="${BASE_TAG}-build.${GITHUB_RUN_NUMBER}"
+              RAW="${RAW}-build.${GITHUB_RUN_NUMBER}"
+            else
+              TAG="${BASE_TAG}"
+            fi
           fi
-          RAW="${RAW#v}"
-          TAG="v${RAW}"
+
+          IS_PRERELEASE="false"
+          if [ "${{ github.event.inputs.prerelease }}" = "true" ]; then
+            IS_PRERELEASE="true"
+          elif echo "${TAG}" | grep -qE -- '-(alpha|beta|rc)'; then
+            IS_PRERELEASE="true"
+          fi
+
           echo "raw=${RAW}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Resolved Pre-Release Version: ${TAG}"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Resolved Release Version: ${TAG} (prerelease=${IS_PRERELEASE})"
 
-      - name: Prepare Gradle Wrapper, SDK Licenses & Test Keystore
+      - name: Prepare Gradle Wrapper, SDK Licenses & Signing Keystore
         shell: bash
         run: |
           chmod +x gradlew
@@ -115,14 +140,14 @@ jobs:
       - name: Run Unit & Robolectric Tests
         run: ./gradlew :app:testDebugUnitTest --no-configuration-cache
 
-      - name: Assemble Pre-Release Test APK
+      - name: Assemble Release APK
         run: ./gradlew :app:assembleDebug --no-configuration-cache
 
-      - name: Stage Versioned Pre-Release APK
+      - name: Stage Versioned APK
         shell: bash
         run: |
           mkdir -p dist
-          APK_NAME="TokenSpire-${{ steps.version.outputs.tag }}-prerelease.apk"
+          APK_NAME="TokenSpire-${{ steps.version.outputs.tag }}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "dist/${APK_NAME}"
           echo "apk_path=dist/${APK_NAME}" >> "$GITHUB_ENV"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_ENV"
@@ -130,54 +155,64 @@ jobs:
       - name: Upload APK Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TokenSpire-${{ steps.version.outputs.tag }}-prerelease
+          name: TokenSpire-${{ steps.version.outputs.tag }}
           path: ${{ env.apk_path }}
-          retention-days: 14
+          retention-days: 30
 
-      - name: Publish GitHub Pre-Release Test
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
           RAW_VER: ${{ steps.version.outputs.raw }}
+          IS_PRERELEASE: ${{ steps.version.outputs.is_prerelease }}
           EXTRA_NOTES: ${{ github.event.inputs.extra_notes }}
         shell: bash
         run: |
-          RELEASE_TITLE="Pre-Release Test (${TAG})"
+          RELEASE_TITLE="Token Spire ${TAG}"
           SHORT_SHA="${GITHUB_SHA::7}"
+          COMMIT_MSG=$(git log -1 --pretty=%s)
 
           cat <<EOF > release_notes.md
-          ## Token Spire — Pre-Release Test (${TAG})
+          ## Token Spire ${TAG}
 
-          > This is an automated **Pre-Release Test** build of **Token Spire** (\`${RAW_VER}\`, commit \`${SHORT_SHA}\`).
+          > Automated GitHub release built from commit \`${SHORT_SHA}\`: **${COMMIT_MSG}**
 
           ### How to Install on Android (API 24+)
           1. Download **\`${apk_name}\`** from the **Assets** list below.
           2. Open the APK on your Android device and allow *Install unknown apps* if prompted.
-          3. Tap the top-bar **Wrench** icon in-game to open the Live Debug & Tuning Studio!
+          3. Tap the corner **Wrench** icon in-game to open the Live Debug & Tuning Studio.
 
-          ### What's Inside This Build
-          - 13 playable real-time 3D OpenGL arcade mini-games (10 Classic + 3 Modern Redemption)
-          - 4 named 3D Elite Mini-Boss Wardens with 1-of-3 shimmering Rare Relic drafts
-          - Bottom-up 3D Mall Diorama with vaulted skylights, painted N64 textures, warm fog & shadows
-          - 3D hit sparks, confetti, floating score popups, camera shake & live marimba-brass synth audio
+          ### Highlights
+          - **20 Real-Time 3D Arcade Mini-Games** (10 Classic + 10 Modern, including Hopper, Fruit Slice, Plinko, Ring Toss, Key Master, Fishing, and Laser Dodge)
+          - **Upgraded Rareware 3D Engine & 120Hz Physics** (warm storybook lighting, sky domes, painterly textures, MatCap reflections, realistic Skee-Ball wood friction, ramp arc, rim bounces, and full stop)
+          - **Full Cast & Storybook Mall Map** (5 friendly waving NPCs, speaking faces & dialogue for every Zone Boss and Elite Warden, illustrated 3D-style mall booths, and full-screen immersive mode)
           EOF
 
           if [ -n "${EXTRA_NOTES}" ]; then
-            printf "\n### Test Notes\n%s\n" "${EXTRA_NOTES}" >> release_notes.md
+            printf "\n### Release Notes\n%s\n" "${EXTRA_NOTES}" >> release_notes.md
+          fi
+
+          PRERELEASE_FLAG=""
+          LATEST_FLAG="--latest"
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+            LATEST_FLAG=""
           fi
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "Updating existing Pre-Release ${TAG}..."
+            echo "Updating existing release ${TAG}..."
             gh release upload "${TAG}" "${apk_path}" --clobber
             gh release edit "${TAG}" \
-              --prerelease \
+              ${PRERELEASE_FLAG} \
+              ${LATEST_FLAG} \
               --title "${RELEASE_TITLE}" \
               --notes-file release_notes.md
           else
-            echo "Creating new Pre-Release ${TAG}..."
+            echo "Creating new release ${TAG}..."
             gh release create "${TAG}" "${apk_path}" \
               --target "${GITHUB_SHA}" \
-              --prerelease \
+              ${PRERELEASE_FLAG} \
+              ${LATEST_FLAG} \
               --title "${RELEASE_TITLE}" \
               --notes-file release_notes.md \
               --generate-notes

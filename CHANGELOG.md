@@ -2,6 +2,15 @@
 
 All notable changes to **Token Spire** are documented here.
 
+## [v0.2.0] — Rareware 3D Engine, 120Hz Physics & 20-Game Release
+
+### Highlights
+- **Upgraded Rareware 3D Graphics Engine**: Warm Banjo/Conker storybook lighting, 3D sky domes with clouds, GPU VBOs, vertex ambient occlusion, 64×64 painterly textures, MatCap reflections, dynamic colored point lights, blinking/hinged-jaw 3D faces, and full-screen immersive mode.
+- **120Hz Fixed-Timestep 3D Physics Engine**: Rebuilt Skee-Ball with true swipe velocity, Coulomb wood friction (soft pushes roll to a complete stop), curved 3D ramp launch arcs, and raised pocket rim bounces, plus upgraded rigid-body physics across Air Hockey, Basketball Hoops, and Pinball.
+- **7 New Modern 3D Arcade Games (20 Total)**: Added *Crossy-Hopper 64*, *Juicy Fruit-Slice 64*, *Peg-Drop Plinko 64*, *Carnival Ring-Toss 64*, *Key-Master Vault 64*, *Reel-Em-In Fishing 64*, and *Laser-Vault Dodge 64*, with full Debug & Tuning Studio support.
+- **Expanded Cast & Storybook Mall Map**: Added 5 friendly waving Rareware-style NPCs along the boardwalk, live speaking faces & dialogue for every Zone Boss and Elite Warden, stylized full-bleed menus, and an illustrated landmark Mall Map with 3D-style booths, striped tents, pizza shack, and Boss throne.
+- **Automatic GitHub Releases on Every Sync**: Every push/sync to the default branch runs all tests, builds the APK, auto-increments a unique release tag if needed, and publishes a new GitHub Release.
+
 ## [v0.1.0-alpha.1] — Pre-Release Test
 
 ### Highlights
