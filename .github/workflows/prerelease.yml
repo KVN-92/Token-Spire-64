@@ -1,0 +1,147 @@
+name: Pre-Release Test Build & Publish
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Optional version tag override (e.g. v0.1.0-alpha.2). Leave blank to use app versionName.'
+        required: false
+        default: ''
+        type: string
+      extra_notes:
+        description: 'Optional extra testing notes for this pre-release'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prerelease-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-prerelease:
+    name: Build, Test & Publish Pre-Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve Pre-Release Version
+        id: version
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version_tag }}" ]; then
+            RAW="${{ github.event.inputs.version_tag }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            RAW="${{ github.ref_name }}"
+          else
+            RAW=$(grep -oE 'versionName[[:space:]]*=[[:space:]]*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+            RAW="${RAW:-0.1.0-alpha.1}"
+          fi
+          RAW="${RAW#v}"
+          TAG="v${RAW}"
+          echo "raw=${RAW}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved Pre-Release Version: ${TAG}"
+
+      - name: Prepare Gradle Wrapper, SDK Licenses & Test Keystore
+        shell: bash
+        run: |
+          chmod +x gradlew
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Run Unit & Robolectric Tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Assemble Pre-Release Test APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Stage Versioned Pre-Release APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          APK_NAME="TokenSpire-${{ steps.version.outputs.tag }}-prerelease.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/${APK_NAME}"
+          echo "apk_path=dist/${APK_NAME}" >> "$GITHUB_ENV"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_ENV"
+
+      - name: Upload APK Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TokenSpire-${{ steps.version.outputs.tag }}-prerelease
+          path: ${{ env.apk_path }}
+          retention-days: 14
+
+      - name: Publish GitHub Pre-Release Test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          RAW_VER: ${{ steps.version.outputs.raw }}
+          EXTRA_NOTES: ${{ github.event.inputs.extra_notes }}
+        shell: bash
+        run: |
+          RELEASE_TITLE="Pre-Release Test (${TAG})"
+          SHORT_SHA="${GITHUB_SHA::7}"
+
+          cat <<EOF > release_notes.md
+          ## Token Spire — Pre-Release Test (${TAG})
+
+          > This is an automated **Pre-Release Test** build of **Token Spire** (\`${RAW_VER}\`, commit \`${SHORT_SHA}\`).
+
+          ### How to Install on Android (API 24+)
+          1. Download **\`${apk_name}\`** from the **Assets** list below.
+          2. Open the APK on your Android device and allow *Install unknown apps* if prompted.
+          3. Tap the top-bar **Wrench** icon in-game to open the Live Debug & Tuning Studio!
+
+          ### What's Inside This Build
+          - 13 playable real-time 3D OpenGL arcade mini-games (10 Classic + 3 Modern Redemption)
+          - 4 named 3D Elite Mini-Boss Wardens with 1-of-3 shimmering Rare Relic drafts
+          - Bottom-up 3D Mall Diorama with vaulted skylights, painted N64 textures, warm fog & shadows
+          - 3D hit sparks, confetti, floating score popups, camera shake & live marimba-brass synth audio
+          EOF
+
+          if [ -n "${EXTRA_NOTES}" ]; then
+            printf "\n### Test Notes\n%s\n" "${EXTRA_NOTES}" >> release_notes.md
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Updating existing Pre-Release ${TAG}..."
+            gh release upload "${TAG}" "${apk_path}" --clobber
+            gh release edit "${TAG}" \
+              --prerelease \
+              --title "${RELEASE_TITLE}" \
+              --notes-file release_notes.md
+          else
+            echo "Creating new Pre-Release ${TAG}..."
+            gh release create "${TAG}" "${apk_path}" \
+              --prerelease \
+              --title "${RELEASE_TITLE}" \
+              --notes-file release_notes.md \
+              --generate-notes
+          fi

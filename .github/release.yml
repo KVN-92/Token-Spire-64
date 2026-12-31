@@ -1,0 +1,17 @@
+changelog:
+  categories:
+    - title: "New Arcade Cabinets & Features"
+      labels:
+        - feature
+        - enhancement
+    - title: "3D N64 Visuals & Audio Polish"
+      labels:
+        - visuals
+        - audio
+    - title: "Bug Fixes & Balance Tuning"
+      labels:
+        - bug
+        - balance
+    - title: "Other Changes"
+      labels:
+        - "*"
