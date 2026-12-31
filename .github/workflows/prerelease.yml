@@ -72,15 +72,51 @@ jobs:
           if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
+
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+            base64 -d debug.keystore.base64 > debug.keystore || rm -f debug.keystore
           fi
 
+          NEED_GEN=false
+          if [ ! -s debug.keystore ]; then
+            echo "debug.keystore missing or empty — generating a valid CI debug keystore."
+            NEED_GEN=true
+          elif ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "debug.keystore failed keytool validation — regenerating."
+            NEED_GEN=true
+          else
+            NOT_BEFORE=$(keytool -exportcert -rfc -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null \
+              | openssl x509 -noout -startdate 2>/dev/null | cut -d= -f2 || true)
+            if [ -n "${NOT_BEFORE}" ]; then
+              START_EPOCH=$(date -u -d "${NOT_BEFORE}" +%s 2>/dev/null || echo 0)
+              NOW_EPOCH=$(date -u +%s)
+              if [ "${START_EPOCH}" -gt "${NOW_EPOCH}" ]; then
+                echo "debug.keystore certificate starts in the future (${NOT_BEFORE}) — generating a currently valid CI keystore."
+                NEED_GEN=true
+              fi
+            fi
+          fi
+
+          if [ "${NEED_GEN}" = "true" ]; then
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storetype PKCS12 \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ls -lh debug.keystore
+
       - name: Run Unit & Robolectric Tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --no-configuration-cache
 
       - name: Assemble Pre-Release Test APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug --no-configuration-cache
 
       - name: Stage Versioned Pre-Release APK
         shell: bash
@@ -140,6 +176,7 @@ jobs:
           else
             echo "Creating new Pre-Release ${TAG}..."
             gh release create "${TAG}" "${apk_path}" \
+              --target "${GITHUB_SHA}" \
               --prerelease \
               --title "${RELEASE_TITLE}" \
               --notes-file release_notes.md \
